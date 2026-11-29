@@ -26,23 +26,88 @@ The Mixpanel [live data source](/integrations/live-data-sources) reads one Mixpa
   <img src="/images/integrations/live-data-sources/mixpanel-config.png" alt="The Add Mixpanel source dialog with Data region set to US, EU or India, Project ID, Service account and Secret fields and a Test button under Authentication, and Name under Details" />
 </Frame>
 
-Lightdash adds **Top events today**, **Events**, **Funnel** and **Retention** tables to Explore, grouped under the source's name. To use another service account or project, delete the source and add it again; you can [reattach](/integrations/live-data-sources/set-up-and-manage#reattach-a-deleted-source) the deleted source so its charts keep working.
+To use another service account or project, delete the source and add it again; you can [reattach](/integrations/live-data-sources/set-up-and-manage#reattach-a-deleted-source) the deleted source so its charts keep working.
 
-## Tables
+## Semantic layer
 
-| Table | Dimensions | Metrics |
-| --- | --- | --- |
-| Top events today | Event | Event count today, Change from yesterday |
-| Events | Date, Date month, Event, and one event property | Event count, Unique users, Events per user |
-| Funnel | Step number, Step event | Users, Conversion from first step, Conversion from previous step, Average time to step (seconds) |
-| Retention | Cohort, Cohort week, Cohort month, Days after start, Weeks after start, Months after start | Retained users, Cohort users, Retention rate |
-
-- **Top events today** lists up to 100 of the project's most common events so far today, in the project's time zone. It takes no filters.
-- **Events** needs an **Event** filter with 1 to 3 event names; Mixpanel counts one event per call. Event names must match Mixpanel exactly, including case, and a name Mixpanel doesn't track returns zeros rather than an error. It can be filtered and grouped by these event properties, grouped by one at a time: **Country**, **Region**, **City**, **Browser**, **OS**, **Device**, **Library**, **Referring domain**, **UTM source**, **UTM medium** and **UTM campaign**. A grouped property returns up to 1,000 values.
-- **Funnel** reads a funnel saved in Mixpanel. Filter **Funnel ID** to the number in the funnel report's URL. Its steps and conversion window come from the saved funnel, and it covers the whole date range. It can't be filtered by event property.
-- **Retention** needs a cohort dimension and the matching **Days**, **Weeks** or **Months after start**. Filter **Start event** to put users in a cohort the first time they did it; without it, a cohort is everyone who did the return event in that period. Filter **Return event** to choose what counts as coming back; without it, any event counts. Period 0 is the cohort's own day, week or month, where every user counts, and a query reads at most 90 days, 52 weeks or 24 months after start.
+The Mixpanel source adds four tables to Explore, grouped under the source's name.
 
 Unique users and rates are counted once per row. Choose a coarser date grain instead of adding rows together.
+
+### Top events today
+
+Today's most common events in one Mixpanel project, with their count so far and the change from yesterday
+
+| Field | Type | Description |
+| --- | --- | --- |
+| **Event count today** | Metric | Number of times the event was triggered today so far |
+| **Change from yesterday** | Metric | Change from yesterday's count, as Mixpanel normalizes it |
+| **Event** | Text | Name of the event, as tracked in Mixpanel |
+
+**Top events today** lists up to 100 of the project's most common events so far today, in the project's time zone. It takes no filters.
+
+### Events
+
+Event counts and unique users per event in one Mixpanel project, by day or month and one event property
+
+| Field | Type | Description |
+| --- | --- | --- |
+| **Event count** | Metric | Number of times the event was triggered (Mixpanel's "general") |
+| **Unique users** | Metric | Number of distinct users who triggered the event at least once in the period (Mixpanel's "unique") |
+| **Events per user** | Metric | Average number of times each user triggered the event in the period (Mixpanel's "average") |
+| **Date** | Date | Day of the event, in the project time zone |
+| **Date month** | Date | Month of the event, shown as its first day in the project time zone |
+| **Event** | Text | Name of the event, as tracked in Mixpanel |
+| **Country** | Text | Country code of the user, as Mixpanel resolves it from the IP address |
+| **Region** | Text | Region or state of the user |
+| **City** | Text | City of the user |
+| **Browser** | Text | Browser, such as Chrome or Safari |
+| **OS** | Text | Operating system, such as Mac OS X, iOS or Android |
+| **Device** | Text | Device, such as iPhone or Android |
+| **Library** | Text | Mixpanel library that sent the event, such as web, iphone or python |
+| **Referring domain** | Text | Domain of the page that linked to the current page |
+| **UTM source** | Text | `utm_source` of the URL the user landed on |
+| **UTM medium** | Text | `utm_medium` of the URL the user landed on |
+| **UTM campaign** | Text | `utm_campaign` of the URL the user landed on |
+
+**Events** needs an **Event** filter with 1 to 3 event names; Mixpanel counts one event per call. Event names must match Mixpanel exactly, including case, and a name Mixpanel doesn't track returns zeros rather than an error. It can be filtered by the event properties, **Country** through **UTM campaign**, and grouped by one of them at a time. A grouped property returns up to 1,000 values.
+
+### Funnel
+
+A funnel saved in Mixpanel: users who did each step in order over the date range, and how many converted
+
+| Field | Type | Description |
+| --- | --- | --- |
+| **Users** | Metric | Users who reached the step, having done every step before it in order |
+| **Conversion from first step** | Metric | Users at the step divided by users at the first step |
+| **Conversion from previous step** | Metric | Users at the step divided by users at the step before |
+| **Average time to step (seconds)** | Metric | Average seconds from the previous step to this one, for users who reached it |
+| **Date** | Date | Day users entered the funnel |
+| **Funnel ID** | Number | ID of the saved funnel. Its steps and conversion window come from the funnel as saved in Mixpanel |
+| **Step number** | Number | Position of the step in the funnel, from 1 |
+| **Step event** | Text | Event or custom event of the step, as labeled |
+
+**Funnel** reads a funnel saved in Mixpanel. Filter **Funnel ID** to the number in the funnel report's URL. Its steps and conversion window come from the saved funnel, and it covers the whole date range. It can't be filtered by event property.
+
+### Retention
+
+Of the users in each cohort, how many came back in each later day, week or month, as Mixpanel computes it
+
+| Field | Type | Description |
+| --- | --- | --- |
+| **Retained users** | Metric | Users of the cohort who did the return event in the period |
+| **Cohort users** | Metric | Users in the cohort |
+| **Retention rate** | Metric | Retained users divided by cohort users |
+| **Cohort** | Date | Day the cohort started, in the project time zone |
+| **Cohort week** | Date | Week the cohort started, shown as its first day |
+| **Cohort month** | Date | Month the cohort started, shown as its first day |
+| **Days after start** | Number | Days after the cohort started; 0 is the cohort's own day, where every user of the cohort counts |
+| **Weeks after start** | Number | Weeks after the cohort started; 0 is the cohort's own week, where every user of the cohort counts |
+| **Months after start** | Number | Months after the cohort started; 0 is the cohort's own month, where every user of the cohort counts |
+| **Start event** | Text | Event that puts users in a cohort, the first time they do it |
+| **Return event** | Text | Event that counts as coming back |
+
+**Retention** needs a cohort dimension and the matching **Days**, **Weeks** or **Months after start**. Filter **Start event** to put users in a cohort the first time they did it; without it, a cohort is everyone who did the return event in that period. Filter **Return event** to choose what counts as coming back; without it, any event counts. Period 0 is the cohort's own day, week or month, where every user counts, and a query reads at most 90 days, 52 weeks or 24 months after start.
 
 ## Supported features
 
