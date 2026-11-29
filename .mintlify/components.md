@@ -183,13 +183,14 @@ Reusable SVG assets live in `images/icons/`, named for the product or glyph they
 
 Tabler is the library because its chart set is the one that covers this product: `chart-treemap`, `chart-sankey`, `chart-funnel`, and `chart-area-line` all exist, and the chart-type gallery is the most icon-dense surface on the site.
 
-**Only top-level areas carry icons.** All twelve do, in `docs.json`; no nested group does, and no page does. Icons are all-or-none per level (navigation rule 5) — a lone icon on one subsection reads as a rendering fault rather than a distinction, and the sidebar stops being scannable the moment the pattern is mixed. A page or nested group that feels like it deserves one is asking to be a top-level area instead, which is an IA question (ia-rules principle 12), not an icon question.
+**Only top-level areas carry icons.** All twelve do, in `docs.json`; no nested group does, and no page does, outside the carve-outs below. Icons are all-or-none per level (navigation rule 5) — a lone icon on one subsection reads as a rendering fault rather than a distinction, and the sidebar stops being scannable the moment the pattern is mixed. A page or nested group that feels like it deserves one is asking to be a top-level area instead, which is an IA question (ia-rules principle 12), not an icon question.
 
-**Carve-outs are listed here or they don't exist.** There is one:
+**Carve-outs are listed here or they don't exist.** There are two:
 
 | Carve-out | Why |
 | --- | --- |
 | `explore/chart-types/*` | The gallery *is* the icon — a reader picks a chart by shape, and the card grid is how the area is navigated |
+| `integrations/live-data-sources/*` | A reader looks for a tool by its logo, the way the **Add a live data source** dialog shows it. Each integration uses its logo from `images/icons/`, copied from the product, and **Set up and manage** uses `settings` |
 
 Inside a carve-out the rule is all, not some: every page in it carries an icon, because a half-iconed card grid reads as broken. Icons there live in page frontmatter (`icon: "chart-sankey"`), which drives both the sidebar row and the card on the parent's landing page.
 
