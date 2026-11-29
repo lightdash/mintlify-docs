@@ -222,6 +222,8 @@ Chart types name the chart, not a generic graph: `chart-bar`, `chart-line`, `cha
 
 The `check` is unstyled and takes the page's emphasis colour. The `x` carries `matrix-no`, which recedes it, so what a role *can* do holds the weight — readers scan these tables for capabilities, not for gaps. The colour lives in `styles.css` and is set per theme; a single hex on the component would render brighter than the check in dark mode and invert the hierarchy.
 
+**Field tables on live data source pages** mark each field the way Explore does. The icon shows the field's type (`letter-case`, `hash`, `calendar`, `clock-hour-4`, `toggle-left`), and `field-dimension` or `field-metric` colours it blue or orange, from `styles.css`. Metrics use `hash`.
+
 Red and green are the obvious alternative and the wrong one: red reads as an error, and a role simply not having a permission is the design working, not a fault.
 
 Decorative icons in running text are noise. An icon in a heading, beside a link, or celebrating a successful install adds nothing a reader needs.
