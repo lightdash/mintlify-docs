@@ -14,7 +14,7 @@ export const FEATURE_BADGES_PAGE = 'support/feature-badges';
  * top-level areas only, in docs.json — a lone icon on one subsection reads as a
  * rendering fault rather than a distinction.
  */
-export const ICON_CARVE_OUTS = ['visualizations'];
+export const ICON_CARVE_OUTS = ['visualizations', 'integrations/live-data-sources'];
 
 export function allowsPageIcon(file: string): boolean {
   const directory = file.replace(/\/[^/]*$/, '');
