@@ -100,7 +100,7 @@ Set up MCP in the [Claude.ai](https://claude.ai) web app, and it will automatica
 
      Optionally configure which MCP tools Claude can access and set any additional permissions.
 
-     Claude lists each tool by its title rather than its tool name, for example **Run metric query** for `run_metric_query` and **Run SQL** for `run_sql`. Set permissions against the titles exactly as Claude shows them.
+     Claude lists each tool by its title rather than its tool name, for example **Run composer queries** for `query`, **Run metric query** for `run_metric_query` and **Run SQL** for `run_sql`. Set permissions against the titles exactly as Claude shows them.
 
      <Frame>
        ![Optional: Configure MCP tool access and permissions for your Claude assistant](/images/agents/lightdash-mcp/claude-ai-06-OPTIONAL-configure.png)
@@ -312,7 +312,7 @@ When the header is set:
 - The agent's project is pinned the same way as with [`X-Lightdash-Project`](#pin-a-project-with-the-x-lightdash-project-header): a tool call for any other project is refused, and `list_projects` is hidden.
 - `route_agent` and `list_agents` return only the pinned agent, and `get_context` reports it as `activeAgent`.
 - The agent's instructions are added to the server instructions that the client receives when it connects.
-- If the agent has [data access](/agents/data-access) turned off, the session works with saved content only. Field discovery and query tools such as `grep_fields`, `run_metric_query` and `run_sql` are not listed, even when the caller has Explore or SQL Runner permissions.
+- If the agent has [data access](/agents/data-access) turned off, the session works with saved content only. Field discovery and query tools such as `grep_fields`, `query`, `run_metric_query` and `run_sql` are not listed, even when the caller has Explore or SQL Runner permissions.
 - Access is still enforced: the caller must have access to the agent and be able to view its project. The header can only narrow what the caller can already reach.
 
 **Enable agents over MCP** must be on for your organization (see [Using AI agent context](#using-ai-agent-context)). You can find the agent UUID in the Lightdash URL when viewing the agent (`/projects/<projectUuid>/ai-agents/<agentUuid>`).
@@ -438,7 +438,97 @@ An active project must be set before MCP can retrieve any data. Your AI assistan
 - **List content** - Browse accessible content as a hierarchy. By default it returns root-level spaces; pass a space slug to list the charts, dashboards, and nested spaces directly inside that space. Use this when you want the agent to walk space → content rather than search by keyword.
 - **List verified content** - Discover charts and dashboards that admins have marked as verified, so agents can reference trusted, canonical patterns when building new content. If you want your agent to prefer verified patterns, ask it to in your prompt (e.g. _"Use verified charts as the reference for any new chart you build."_).
 
+#### Query pipelines
+
+The `query` tool, titled **Run composer queries** in Claude, runs a pipeline of nodes in one call. A pipeline can include semantic-layer queries for governed metrics, SQL queries against the warehouse, and steps that join or transform their results. Use it for new prompts, scripts, and integrations. Your client lists `query` when you can explore the project and the tool is on for your instance. It is on by default on Lightdash Cloud. If you [pin an agent](#pin-an-agent-with-the-x-lightdash-agent-header), that agent also needs its [Composer queries](/agents/set-up-agents#composer-queries-optional) setting on.
+
+Each node has a `sourceType`, a `nodeId`, a `title`, and a one-sentence `description`. Later nodes use `nodeId` to read earlier results.
+
+| `sourceType` | What it runs |
+|---|---|
+| `semanticLayer` | Runs a metric query against one explore with `exploreName`, `dimensions`, and `metrics`. You can also pass `filters`, `sorts`, `customMetrics`, and `periodComparisons`. |
+| `sql` | Runs a `SELECT` or `WITH` statement in your warehouse's SQL dialect. It requires the same SQL Runner permission as [Run SQL](#query-execution). |
+| `merge` | Joins `semanticLayer` nodes on shared dimensions at the same grain and keeps each metric's label and format. You can also define `tableCalculations` over the joined columns. |
+| `duckdb` | Runs DuckDB SQL over results from earlier nodes listed in `references`. |
+| `python` | Runs pandas code over results from earlier nodes listed in `references`. |
+| `external` | Runs DuckDB SQL over uploaded or connected tables listed in `tables`. |
+
+Each `query` call takes `projectUuid` and `queries`, an array of up to 25 nodes. Each node returns up to 500 rows by default. You can set a node's `limit` up to 5,000. The response includes every row of the terminal node, plus a status, row count, and short sample for each node. By default, the terminal node is the last node that no other node reads. Set `terminalNodeId` to choose a different node.
+
+If a node is still running when the call returns, poll [`get_query_result`](#query-execution) with the `queryUuid` from the response. Pass the response's `sessionId` in a follow-up call to read earlier nodes by `nodeId` without rerunning them. `query` returns data only. It doesn't save content or draw a chart.
+
+The tool description tells the assistant to read the built-in [`query-pipelines` skill](#skills) before its first `query` call. That skill has the node rules and examples. Filters on a `semanticLayer` node must be flat expression strings. The built-in `filter-expressions` skill documents them.
+
+<Note>
+  The tools your client lists depend on your instance's version and settings, your permissions, and any agent you pin. When any of those change, reconnect the Lightdash connector or start a new session so your client fetches the new tool list.
+</Note>
+
+A `run_metric_query` call corresponds to one `semanticLayer` node in `query`. A `run_sql` call corresponds to one `sql` node.
+
+##### Combine two explores in one call
+
+`run_metric_query` queries one explore per call, so combining two explores requires two calls and a manual join. One `query` call can run both explores, join them by month in a `merge` node, and compute support tickets per order:
+
+```json
+{
+  "projectUuid": "<project-uuid>",
+  "title": "Tickets per order by month",
+  "queries": [
+    {
+      "sourceType": "semanticLayer",
+      "nodeId": "orders_by_month",
+      "title": "Orders by month",
+      "description": "Counts orders per month over the last six completed months.",
+      "exploreName": "orders",
+      "dimensions": ["orders_order_date_month"],
+      "metrics": ["orders_count"],
+      "filters": { "dimensions": "orders_order_date_month inThePast=6{unit:months,completed:true}", "metrics": null }
+    },
+    {
+      "sourceType": "semanticLayer",
+      "nodeId": "tickets_by_month",
+      "title": "Tickets by month",
+      "description": "Counts support tickets opened per month over the last six completed months.",
+      "exploreName": "support_tickets",
+      "dimensions": ["support_tickets_created_date_month"],
+      "metrics": ["support_tickets_count"],
+      "filters": { "dimensions": "support_tickets_created_date_month inThePast=6{unit:months,completed:true}", "metrics": null }
+    },
+    {
+      "sourceType": "merge",
+      "nodeId": "tickets_per_order",
+      "title": "Tickets per order",
+      "description": "Joins orders and tickets by month and divides tickets by orders.",
+      "sources": [{ "nodeId": "orders_by_month" }, { "nodeId": "tickets_by_month" }],
+      "joinKey": [
+        {
+          "name": "month",
+          "fields": [
+            { "nodeId": "orders_by_month", "fieldId": "orders_order_date_month" },
+            { "nodeId": "tickets_by_month", "fieldId": "support_tickets_created_date_month" }
+          ]
+        }
+      ],
+      "joinType": "left",
+      "tableCalculations": [
+        {
+          "name": "tickets_per_order",
+          "displayName": "Tickets per order",
+          "formula": "COALESCE(tickets_by_month_support_tickets_count, 0) / orders_by_month_orders_count",
+          "format": { "type": "number", "decimals": 3 }
+        }
+      ],
+      "sorts": [{ "fieldId": "merge_month", "descending": false }]
+    }
+  ]
+}
+```
+
+The result has one row per month. A `merge` node names each source field `<nodeId>_<fieldId>`. It names each join key and table calculation `merge_<name>`. In this example, each row includes `merge_month`, `orders_by_month_orders_count`, `tickets_by_month_support_tickets_count`, and `merge_tickets_per_order`.
+
 #### Query execution
+
+These are the classic query tools. Whether your client lists them next to [`query`](#query-pipelines) depends on your instance's version and settings. Use `query` for new work.
 
 - **Run metric query** - Execute queries using your semantic layer's metrics and dimensions. Returns up to 5,000 rows by default; a requested limit above that is clamped to the cap without the response saying so. Completed results include a best-effort `exploreUrl` so you can open the query in Lightdash to keep exploring. MCP has no export or download tool — for a larger or complete extract, open the `exploreUrl` and [download the results](/explore/share-charts#download-results-or-a-chart-image) with **All results** (bounded by the instance's [export limits](/workspace-admin/export-limits)), or set up a [scheduled delivery](/explore/create-scheduled-deliveries) as CSV or Excel.
 - **Render chart** - Render a visualization (tables, bar charts, line charts, pie charts, and more) for a completed metric query result in MCP App-capable clients (e.g., Claude). Call this after a metric query finishes when you want a visual chart; the query is not re-executed. It can also render with one of the project's [custom chart types](#chart-types). SQL Runner results are not supported by `render_chart`.
@@ -758,7 +848,7 @@ After connecting, verify that the MCP integration is working by asking your AI a
 
 **Prompt:** _"What Lightdash tools do you have access to?"_
 
-The assistant will confirm the connection and list the available MCP tools, such as `list_projects`, `grep_fields`, `run_metric_query`, `run_sql`, and others. This is a quick way to verify that authentication succeeded and the MCP server is reachable.
+The assistant will confirm the connection and list the available MCP tools, such as `list_projects`, `grep_fields`, `query`, and others. This is a quick way to verify that authentication succeeded and the MCP server is reachable.
 
 <Accordion title="See screenshot">
   <Frame>
@@ -793,9 +883,9 @@ Once a project is active, you can explore data models and run queries using your
 
 The assistant will:
 1. Call `grep_fields` to search for order-related metrics and dimensions (e.g., `orders_total_revenue`, `orders_order_date`)
-2. Call `run_metric_query` with the appropriate explore, metrics, dimensions, filters, and sort order to fetch the data and render a visualization
+2. Call `query` with a `semanticLayer` node, or call `run_metric_query` if your instance lists it. Pass the explore, metrics, dimensions, filters, and sort order to fetch the data.
 
-**Expected output:** A bar chart showing monthly revenue for the last 6 months, along with the underlying data table. The query uses your semantic layer definitions, so metric calculations and joins are handled automatically.
+**Expected output:** Monthly revenue for the last 6 months as a table. If your client lists `render_chart`, the assistant can also draw a bar chart. The query uses your semantic layer definitions, so metric calculations and joins are handled automatically.
 
 <Accordion title="See screenshot">
   <Frame>
