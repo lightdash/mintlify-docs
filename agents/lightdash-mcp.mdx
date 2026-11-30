@@ -440,126 +440,34 @@ An active project must be set before MCP can retrieve any data. Your AI assistan
 
 #### Query pipelines
 
-`query` (titled **Run composer queries** in Claude) runs your data questions as a pipeline of nodes in one call: a semantic-layer query for governed metrics, a SQL query against the warehouse, and steps that join or transform their results. Use it for new prompts, scripts, and integrations. It's listed when you can explore the project, on instances where it's turned on; it's on by default on Lightdash Cloud. If you [pin an agent](#pin-an-agent-with-the-x-lightdash-agent-header), that agent also needs its [Composer queries](/agents/set-up-agents#composer-queries-optional) setting on.
+The `query` tool, titled **Run composer queries** in Claude, runs a pipeline of nodes in one call. A pipeline can include semantic-layer queries for governed metrics, SQL queries against the warehouse, and steps that join or transform their results. Use it for new prompts, scripts, and integrations. Your client lists `query` when you can explore the project and the tool is on for your instance. It is on by default on Lightdash Cloud. If you [pin an agent](#pin-an-agent-with-the-x-lightdash-agent-header), that agent also needs its [Composer queries](/agents/set-up-agents#composer-queries-optional) setting on.
 
-Each node sets a `sourceType`, a `nodeId` that later nodes use to read it, a `title`, and a one-sentence `description`:
+Each node has a `sourceType`, a `nodeId`, a `title`, and a one-sentence `description`. Later nodes use `nodeId` to read earlier results.
 
 | `sourceType` | What it runs |
 |---|---|
-| `semanticLayer` | A metric query against one explore: `exploreName`, `dimensions`, `metrics`, plus optional `filters`, `sorts`, `customMetrics` and `periodComparisons`. |
-| `sql` | A `SELECT` or `WITH` statement in your warehouse's SQL dialect. Needs the same SQL Runner permission as [Run SQL](#query-execution). |
-| `merge` | Joins `semanticLayer` nodes on dimensions they share at the same grain, keeping each metric's label and format. Takes `tableCalculations` over the joined columns. |
-| `duckdb` | DuckDB SQL over earlier nodes' results, named in `references`. |
-| `python` | pandas code over earlier nodes' results, named in `references`. |
-| `external` | DuckDB SQL over uploaded or connected tables, named in `tables`. |
+| `semanticLayer` | Runs a metric query against one explore with `exploreName`, `dimensions`, and `metrics`. You can also pass `filters`, `sorts`, `customMetrics`, and `periodComparisons`. |
+| `sql` | Runs a `SELECT` or `WITH` statement in your warehouse's SQL dialect. It requires the same SQL Runner permission as [Run SQL](#query-execution). |
+| `merge` | Joins `semanticLayer` nodes on shared dimensions at the same grain and keeps each metric's label and format. You can also define `tableCalculations` over the joined columns. |
+| `duckdb` | Runs DuckDB SQL over results from earlier nodes listed in `references`. |
+| `python` | Runs pandas code over results from earlier nodes listed in `references`. |
+| `external` | Runs DuckDB SQL over uploaded or connected tables listed in `tables`. |
 
-A call takes `projectUuid` and `queries` (the nodes, up to 25). Each node returns up to 500 rows by default; set its `limit` up to 5,000. The response holds every row of the terminal node, which is the last node no other node reads unless you set `terminalNodeId`, plus a status, row count and short sample for each node. If a node is still running when the call returns, poll [`get_query_result`](#query-execution) with the `queryUuid` it names. Pass the response's `sessionId` on a follow-up call to read earlier nodes by `nodeId` without rerunning them. `query` returns data only: it doesn't save content or draw a chart.
+Each `query` call takes `projectUuid` and `queries`, an array of up to 25 nodes. Each node returns up to 500 rows by default. You can set a node's `limit` up to 5,000. The response includes every row of the terminal node, plus a status, row count, and short sample for each node. By default, the terminal node is the last node that no other node reads. Set `terminalNodeId` to choose a different node.
 
-The tool's description tells the assistant to read the built-in [`query-pipelines` skill](#skills), with node rules and examples, before its first `query` call. Filters on a `semanticLayer` node are always flat expression strings, documented in the built-in `filter-expressions` skill.
+If a node is still running when the call returns, poll [`get_query_result`](#query-execution) with the `queryUuid` from the response. Pass the response's `sessionId` in a follow-up call to read earlier nodes by `nodeId` without rerunning them. `query` returns data only. It doesn't save content or draw a chart.
+
+The tool description tells the assistant to read the built-in [`query-pipelines` skill](#skills) before its first `query` call. That skill has the node rules and examples. Filters on a `semanticLayer` node must be flat expression strings. The built-in `filter-expressions` skill documents them.
 
 <Note>
-  The tools your client lists depend on your instance's version and settings, your permissions, and any agent you pin. When they change, reconnect the Lightdash connector or start a new session so your client fetches the new tool list.
+  The tools your client lists depend on your instance's version and settings, your permissions, and any agent you pin. When any of those change, reconnect the Lightdash connector or start a new session so your client fetches the new tool list.
 </Note>
 
-##### Map a `run_metric_query` call to `query`
-
-A `run_metric_query` call becomes one `semanticLayer` node. The explore, dimensions, metrics, and sorts carry over; structured filter objects become expression strings, and calls that already use [compact filter expressions](/self-host/enterprise-features/ai-agents#compact-filter-expressions) keep their `dimensions` and `metrics` strings. This call asks for completed-order revenue by month over the last six completed months:
-
-<CodeGroup>
-```json run_metric_query
-{
-  "projectUuid": "<project-uuid>",
-  "title": "Revenue by month",
-  "description": "Completed order revenue by month",
-  "queryConfig": {
-    "exploreName": "orders",
-    "dimensions": ["orders_order_date_month"],
-    "metrics": ["orders_total_order_amount"],
-    "filters": {
-      "type": "and",
-      "dimensions": [
-        {
-          "fieldId": "orders_status",
-          "fieldType": "string",
-          "fieldFilterType": "string",
-          "operator": "equals",
-          "values": ["completed"]
-        },
-        {
-          "fieldId": "orders_order_date_month",
-          "fieldType": "date",
-          "fieldFilterType": "date",
-          "operator": "inThePast",
-          "values": [6],
-          "settings": { "unitOfTime": "months", "completed": true }
-        }
-      ]
-    },
-    "sorts": [{ "fieldId": "orders_order_date_month", "descending": false }],
-    "limit": 500
-  }
-}
-```
-
-```json query
-{
-  "projectUuid": "<project-uuid>",
-  "queries": [
-    {
-      "sourceType": "semanticLayer",
-      "nodeId": "revenue_by_month",
-      "title": "Revenue by month",
-      "description": "Sums completed order revenue per month over the last six completed months.",
-      "exploreName": "orders",
-      "dimensions": ["orders_order_date_month"],
-      "metrics": ["orders_total_order_amount"],
-      "filters": {
-        "dimensions": "orders_status equals=\"completed\" AND orders_order_date_month inThePast=6{unit:months,completed:true}",
-        "metrics": null
-      },
-      "sorts": [{ "fieldId": "orders_order_date_month", "descending": false }],
-      "limit": 500
-    }
-  ]
-}
-```
-</CodeGroup>
-
-Field IDs here are examples; use the IDs `grep_fields` returns for your project. A `semanticLayer` node has no `tableCalculations`: compute them in a `merge` node's `tableCalculations` or a `duckdb` node instead. A custom metric moves to the node's `customMetrics`, and a period comparison to its `periodComparisons`.
-
-##### Map a `run_sql` call to `query`
-
-A `run_sql` call becomes one `sql` node with the same SQL. The row limit moves onto the node:
-
-<CodeGroup>
-```json run_sql
-{
-  "projectUuid": "<project-uuid>",
-  "sql": "SELECT status, COUNT(*) AS order_count FROM analytics.orders GROUP BY status",
-  "limit": 100
-}
-```
-
-```json query
-{
-  "projectUuid": "<project-uuid>",
-  "queries": [
-    {
-      "sourceType": "sql",
-      "nodeId": "orders_by_status",
-      "title": "Orders by status",
-      "description": "Counts orders per status in the raw orders table.",
-      "sql": "SELECT status, COUNT(*) AS order_count FROM analytics.orders GROUP BY status",
-      "limit": 100
-    }
-  ]
-}
-```
-</CodeGroup>
+A `run_metric_query` call corresponds to one `semanticLayer` node in `query`. A `run_sql` call corresponds to one `sql` node.
 
 ##### Combine two explores in one call
 
-`run_metric_query` queries one explore per call, so combining two explores meant two calls and joining the rows yourself. With `query`, one call runs both explores, joins them by month in a `merge` node, and computes support tickets per order:
+`run_metric_query` queries one explore per call, so combining two explores requires two calls and a manual join. One `query` call can run both explores, join them by month in a `merge` node, and compute support tickets per order:
 
 ```json
 {
@@ -616,11 +524,11 @@ A `run_sql` call becomes one `sql` node with the same SQL. The row limit moves o
 }
 ```
 
-The result has one row per month. Merged columns are named `<nodeId>_<fieldId>` for a source's field and `merge_<name>` for a join key or table calculation, so the rows carry `merge_month`, `orders_by_month_orders_count`, `tickets_by_month_support_tickets_count` and `merge_tickets_per_order`.
+The result has one row per month. A `merge` node names each source field `<nodeId>_<fieldId>`. It names each join key and table calculation `merge_<name>`. In this example, each row includes `merge_month`, `orders_by_month_orders_count`, `tickets_by_month_support_tickets_count`, and `merge_tickets_per_order`.
 
 #### Query execution
 
-These are the classic query tools. Whether your client lists them next to [`query`](#query-pipelines) depends on your instance's version and settings; use `query` for new work.
+These are the classic query tools. Whether your client lists them next to [`query`](#query-pipelines) depends on your instance's version and settings. Use `query` for new work.
 
 - **Run metric query** - Execute queries using your semantic layer's metrics and dimensions. Returns up to 5,000 rows by default; a requested limit above that is clamped to the cap without the response saying so. Completed results include a best-effort `exploreUrl` so you can open the query in Lightdash to keep exploring. MCP has no export or download tool — for a larger or complete extract, open the `exploreUrl` and [download the results](/explore/share-charts#download-results-or-a-chart-image) with **All results** (bounded by the instance's [export limits](/workspace-admin/export-limits)), or set up a [scheduled delivery](/explore/create-scheduled-deliveries) as CSV or Excel.
 - **Render chart** - Render a visualization (tables, bar charts, line charts, pie charts, and more) for a completed metric query result in MCP App-capable clients (e.g., Claude). Call this after a metric query finishes when you want a visual chart; the query is not re-executed. It can also render with one of the project's [custom chart types](#chart-types). SQL Runner results are not supported by `render_chart`.
@@ -975,9 +883,9 @@ Once a project is active, you can explore data models and run queries using your
 
 The assistant will:
 1. Call `grep_fields` to search for order-related metrics and dimensions (e.g., `orders_total_revenue`, `orders_order_date`)
-2. Call `query` with a `semanticLayer` node (or `run_metric_query`, where your instance lists it) with the appropriate explore, metrics, dimensions, filters, and sort order to fetch the data
+2. Call `query` with a `semanticLayer` node, or call `run_metric_query` if your instance lists it. Pass the explore, metrics, dimensions, filters, and sort order to fetch the data.
 
-**Expected output:** Monthly revenue for the last 6 months as a table. Where your client lists `render_chart`, the assistant can also draw it as a bar chart. The query uses your semantic layer definitions, so metric calculations and joins are handled automatically.
+**Expected output:** Monthly revenue for the last 6 months as a table. If your client lists `render_chart`, the assistant can also draw a bar chart. The query uses your semantic layer definitions, so metric calculations and joins are handled automatically.
 
 <Accordion title="See screenshot">
   <Frame>
