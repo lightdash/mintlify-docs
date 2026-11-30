@@ -81,6 +81,32 @@ Lightdash 2.580.0 and later accepts [OAuth client ID metadata documents](https:/
   Versions 2.580.0–2.589.3 reject client ID metadata documents that advertise extra grant types, which Claude's document does — you need 2.589.4 or later.
 </Note>
 
+### Connect through a gateway on another hostname
+
+When MCP clients reach Lightdash through a gateway or proxy on a different hostname from `SITE_URL`, they send the gateway URL as the OAuth `resource` parameter. With [agent identity](/agents/agent-identity) on for the instance or organization, Lightdash accepts only its own URLs for `resource`: `SITE_URL`, `SITE_URL/api/v1/mcp` and the project-scoped MCP URL. It rejects the gateway URL with `invalid_target`, and sign-in fails. With agent identity off, Lightdash ignores `resource` and you don't need this setting.
+
+Add the gateway URLs to `AUTH_OAUTH_SERVER_MCP_RESOURCE_ALIASES` as a comma-separated list, then restart the backend:
+
+```bash
+AUTH_OAUTH_SERVER_MCP_RESOURCE_ALIASES=https://mcp-gateway.example.com,https://mcp-gateway.example.com/lightdash
+```
+
+List the exact value each client sends as `resource`. That is normally the MCP server URL configured in the client. Matching is exact, and a single trailing slash is ignored. An entry doesn't cover its sub-paths, so if a client sends `https://mcp-gateway.example.com/lightdash/projects/<uuid>`, add that full URL.
+
+MCP clients send the normalized form of the URL, so write each entry in that form. An entry written another way never matches, so Lightdash refuses it at startup instead of letting sign-in fail later. Each entry must:
+
+- Start with `https://` and have a host.
+- Use a lowercase hostname, with internationalized hostnames in punycode (`xn--...`).
+- Leave out the default port `:443`.
+- Percent-encode the path, with no `.` or `..` segments.
+- Have no query string, fragment, username or password, and no spaces or backslashes.
+- End with at most one trailing slash.
+- Not be one of Lightdash's own URLs: `SITE_URL`, `SITE_URL/api/v1/mcp` or a project MCP URL. Lightdash already accepts those.
+
+Lightdash doesn't start if an entry is invalid. The startup error names the variable, the position of the entry in the list (for example, `Entry 2`) and the reason. It doesn't print the entry itself.
+
+Lightdash still issues tokens for its own MCP endpoint, still rejects any `resource` that isn't in the list with `invalid_target`, and relaxes no other OAuth check. The OAuth discovery documents, such as `/.well-known/oauth-protected-resource`, still name `SITE_URL`. If your gateway presents its own hostname to clients, the gateway serves or rewrites that metadata itself.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |
