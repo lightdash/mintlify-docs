@@ -585,6 +585,61 @@ These are the classic query tools. Whether your client lists them next to [`quer
   **Security best practice:** Ensure the database credentials configured in your Lightdash connection have **read-only (viewer) access** to your warehouse. Since `run_sql` executes arbitrary SQL, a connection with write permissions could allow AI agents to modify or delete warehouse data.
 </Warning>
 
+#### Composer queries
+
+When [composer queries](/agents/use-ai-agents#post-process-results-with-duckdb-and-python) are turned on for your organization and the caller can explore data in the project, MCP lists one `query` tool (titled **Run composer queries**) instead of `run_metric_query`, `run_sql` and `render_chart`. Discovery tools and `get_query_result` stay. A session [pinned to an agent](#pin-an-agent-with-the-x-lightdash-agent-header) whose **Composer queries** setting is off keeps the classic tools.
+
+A `query` call takes a `queries` array of nodes, up to 25 per call. Every node has a `sourceType`, a `nodeId`, a `title` and a `description`, and an optional `limit` (default 500 rows, maximum 5,000). Node types:
+
+| `sourceType` | Does |
+| --- | --- |
+| `semanticLayer` | A metric query against one explore |
+| `sql` | A `SELECT` or `WITH` statement run against the warehouse |
+| `merge` | Joins `semanticLayer` nodes on dimensions they share, keeping each metric's definition |
+| `duckdb` | DuckDB SQL over other nodes' results, named in `references` |
+| `python` | Python over other nodes' results |
+| `external` | Reads an [external source](/explore/external-sources) |
+
+To get what a classic tool returned, send one node:
+
+| Classic call | `query` node |
+| --- | --- |
+| `run_metric_query` | A `semanticLayer` node with `exploreName`, `dimensions`, `metrics`, `filters`, `sorts` and `limit`. `filters` is an object of flat expression strings, `{"dimensions": "...", "metrics": "..."}`, with `null` for a kind you don't filter |
+| `run_sql` | A `sql` node with `sql` and `limit`. It needs the same `manage SqlRunner` permission as `run_sql`; without it, a call with a `sql` node is refused and the other node types still run |
+
+```json
+{
+  "queries": [
+    {
+      "sourceType": "semanticLayer",
+      "nodeId": "revenue_by_month",
+      "title": "Revenue by month",
+      "description": "Total revenue per order month.",
+      "exploreName": "my_explore",
+      "dimensions": ["my_explore_order_date_month"],
+      "metrics": ["my_explore_total_revenue"],
+      "sorts": [{ "fieldId": "my_explore_order_date_month", "descending": false }]
+    }
+  ]
+}
+```
+
+```json
+{
+  "queries": [
+    {
+      "sourceType": "sql",
+      "nodeId": "refunds",
+      "title": "Refunds by reason",
+      "description": "Counts refunds per reason.",
+      "sql": "SELECT reason, COUNT(*) AS refunds FROM my_schema.my_table GROUP BY reason"
+    }
+  ]
+}
+```
+
+`query` returns every row of the terminal node, which is `terminalNodeId` or, when you omit it, the last node no other node reads. It waits about 50 seconds like the classic tools; for a longer query, poll `get_query_result` with the `queryUuid`. A finished call returns a `sessionId`: pass it on a follow-up call to read earlier nodes by `nodeId` in `references` or merge `sources`.
+
 #### Editing content
 
 MCP can read, create, and edit Lightdash charts and dashboards using the same [content-as-code](/workflow/content-as-code) payloads that the Lightdash CLI uses. This lets agents make targeted edits to existing content or build new charts and dashboards directly in a conversation, without downloading YAML files locally.
