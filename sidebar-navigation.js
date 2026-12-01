@@ -250,6 +250,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Agents","href":"/self-host/enterprise-features/ai-agents","parents":["Self-host","Enterprise features"]},
 {"title":"MCP","href":"/self-host/enterprise-features/mcp","parents":["Self-host","Enterprise features"]},
 {"title":"Data apps","href":"/self-host/enterprise-features/data-apps","parents":["Self-host","Enterprise features"]},
+{"title":"Semantic layer editing","href":"/self-host/enterprise-features/semantic-layer-editing","parents":["Self-host","Enterprise features"]},
 {"title":"Pre-aggregates","href":"/self-host/enterprise-features/pre-aggregates","parents":["Self-host","Enterprise features"]},
 {"title":"Usage analytics","href":"/self-host/enterprise-features/usage-analytics","parents":["Self-host","Enterprise features"]},
 {"title":"NATS workers","href":"/self-host/nats-workers","parents":["Self-host"]},
