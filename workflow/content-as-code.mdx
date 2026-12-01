@@ -612,6 +612,8 @@ If you deploy organization-scoped content alongside project content, keep this o
 2. `lightdash upload --spaces-only` (or a full upload) to reconcile spaces
 3. Project content (bare `lightdash upload`, or one filtered by `--charts` / `--dashboards`)
 
+Space `access` blocks only resolve users and groups that already exist in the destination. A user must be an organization member, matched by primary email, and a group must exist in the organization. The space upload doesn't create or invite either. If one is missing, the space fails with `User <email> is not a member of this organization` or `Group <name> does not exist in this organization`, and its child spaces are skipped. Invite the users and run `lightdash upload --organization` first to create the groups, or upload with `--skip-space-access` and set access afterwards.
+
 #### Controlling what runs
 
 Full project downloads and uploads include spaces by default. Use:
@@ -619,6 +621,7 @@ Full project downloads and uploads include spaces by default. Use:
 - `--skip-spaces` — skip spaces entirely on the current run. Useful when you only want to reconcile charts and dashboards.
 - `--spaces-only` — download or upload only `.space.yml` files. Handy for permission-only PRs and organization promotions.
 - `--root-spaces` — write new flat downloads at the `lightdash/` root instead of `lightdash/spaces/` (download-only; not combinable with `--nested`).
+- `--skip-space-access` — upload only: create and update spaces without applying their `access` blocks. It doesn't affect the `access` blocks on dashboards, charts, or data apps.
 
 Filtered chart and dashboard operations (`-c`, `-d`) never reconcile unrelated space access. They still maintain metadata-only `.space.yml` files for the referenced spaces so names stay portable; an existing versioned `access` block is preserved rather than replaced by embedded metadata.
 
@@ -1375,7 +1378,7 @@ access:
       role: editor
 ```
 
-Both `users` and `groups` are required arrays when `access` is present. Users are identified by primary email, groups by exact case-sensitive name, and roles are `viewer`, `editor`, or `admin`. Principals must resolve to eligible members or groups in the destination; an upload does not create project membership.
+Both `users` and `groups` are required arrays when `access` is present. Users are identified by primary email, groups by exact case-sensitive name, and roles are `viewer`, `editor`, or `admin`. Principals must resolve to eligible members or groups in the destination; an upload does not create project membership, and a user or group named in the block must also have access to the destination project, otherwise the item fails with `This user does not have access to the project` or `This group does not have access to the project`.
 
 - Omitting `access` preserves the destination item's direct policy.
 - Including `access` replaces its entire direct policy, rather than merging assignments.
