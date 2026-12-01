@@ -190,7 +190,7 @@ Tabler is the library because its chart set is the one that covers this product:
 | Carve-out | Why |
 | --- | --- |
 | `explore/chart-types/*` | The gallery *is* the icon — a reader picks a chart by shape, and the card grid is how the area is navigated |
-| `integrations/live-data-sources/*` | A reader looks for a tool by its logo, the way the **Add a live data source** dialog shows it. Each integration uses its logo from `images/icons/`, copied from the product, and **Set up and manage** uses `settings` |
+| `integrations/live-sources/*` | A reader looks for a tool by its logo, the way the **Add a live source** dialog shows it. Each integration uses its logo from `images/icons/`, copied from the product, and **Set up and manage** uses `settings` |
 
 Inside a carve-out the rule is all, not some: every page in it carries an icon, because a half-iconed card grid reads as broken. Icons there live in page frontmatter (`icon: "chart-sankey"`), which drives both the sidebar row and the card on the parent's landing page.
 
@@ -222,7 +222,7 @@ Chart types name the chart, not a generic graph: `chart-bar`, `chart-line`, `cha
 
 The `check` is unstyled and takes the page's emphasis colour. The `x` carries `matrix-no`, which recedes it, so what a role *can* do holds the weight — readers scan these tables for capabilities, not for gaps. The colour lives in `styles.css` and is set per theme; a single hex on the component would render brighter than the check in dark mode and invert the hierarchy.
 
-**Field tables on live data source pages** mark each field the way Explore does. The icon shows the field's type (`letter-case`, `hash`, `calendar`, `clock-hour-4`, `toggle-left`), and `field-dimension` or `field-metric` colours it blue or orange, from `styles.css`. A metric's icon shows how it combines (`sum`, `hash`, `fingerprint`, `math-avg`, `math-max`, `math-min`, `math-function`), so the tables have no Type column. Field names aren't bold. A `<p className="explore-caption">` under a table says which fields come from the account, in small muted text from `styles.css`.
+**Field tables on live source pages** mark each field the way Explore does. The icon shows the field's type (`letter-case`, `hash`, `calendar`, `clock-hour-4`, `toggle-left`), and `field-dimension` or `field-metric` colours it blue or orange, from `styles.css`. A metric's icon shows how it combines (`sum`, `hash`, `fingerprint`, `math-avg`, `math-max`, `math-min`, `math-function`), so the tables have no Type column. Field names aren't bold. A `<p className="explore-caption">` under a table says which fields come from the account, in small muted text from `styles.css`.
 
 Red and green are the obvious alternative and the wrong one: red reads as an error, and a role simply not having a permission is the design working, not a fault.
 
