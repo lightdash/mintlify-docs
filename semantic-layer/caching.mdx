@@ -50,6 +50,7 @@ These Lightdash features use caching when it's turned on for the project:
 - **Dashboard tiles** (internal and embedded) will use the cache from saved charts they reference. If charts only exist on a single dashboard, they will refresh whenever you click the Refresh button on the dashboard. Embedded dashboards have no Refresh button, so embedded viewers see cached results until they expire. To control how fresh embedded data is, set the project's [cache duration](#cache-duration-per-project); a shorter duration sends more queries to the warehouse.
 - **SQL runner queries** including saved SQL charts and dashboard SQL chart tiles are cached through the same execution path as metric-based charts. Note that the SQL runner does not have a UI button to force-refresh or invalidate the cache — results remain cached until the cache expires.
 - **Metrics Catalog** queries go through the same async query service and are cached like any other query.
+- **Python steps** in [composer queries](/agents/use-ai-agents#post-process-results-with-duckdb-and-python) reuse a cached result when the code, its input results, the row limit and the parameters are unchanged. A refresh runs them again. Agents with [agent identity](/agents/agent-identity) on always run their own.
 - **[Data apps](/data-apps)** run every metric query through the same async query service and are cached like any other query, including live-linked charts. The **Refresh** button in the app header (while building or viewing) invalidates the cache for that app and re-queries the warehouse fresh for the rest of the session, the same way the dashboard refresh button does. Because the cache key is project ID plus generated SQL, apps with lots of interactive filter controls produce more distinct cache entries than an equivalent dashboard — the first hit on each filter combination still goes to the warehouse.
 
 These Lightdash features DO NOT use caching:
@@ -58,7 +59,7 @@ These Lightdash features DO NOT use caching:
 - **Editing a saved chart** — actions in edit mode (such as changing columns, filters, or other query parameters) explicitly bypass the cache to ensure you always see fresh results while building a query.
 - **[External connections](/data-apps/external-connections) in data apps** — requests to third-party HTTP APIs are runtime fetches through the Lightdash proxy and are not covered by results caching.
 
-[Live data sources](/integrations/live-data-sources#caching) reuse results only while results caching is on for the project, and have their own freshness window per source.
+[Live sources](/integrations/live-sources#caching) reuse results only while results caching is on for the project, and have their own freshness window per source.
 
 ### Cache Mechanism
 
@@ -115,6 +116,9 @@ If your dashboards report on "yesterday's data" and you want users to always see
 </Tip>
 
 The dashboard header displays the date and time of the chart with the oldest cache. If no time is displayed, then no charts are cached. You can invalidate and refresh cached dashboard results by pressing the dashboard refresh button.
+
+
+The header time is when Lightdash cached the results, not when your warehouse data was last loaded. To show a last data load time on a dashboard, save a chart with a metric that returns the latest value of your load timestamp column, such as `MAX(${TABLE}.loaded_at)` in a [`date` metric](/semantic-layer/metrics#date). Display it as a [big value](/visualizations/big-value) and add it to the dashboard as a small tile. The tile is cached like any other, so it can lag the warehouse until the cache expires or you press the refresh button.
 
 A cached result is served as stored until it expires, even one cached while the underlying table was empty or being rebuilt. If tiles show empty or null values for a filter value while Explore shows the right numbers, press the dashboard refresh button: reloading the browser page serves the same cached result. Running the same query in Explore also replaces the entry, because Explore skips the cache lookup and its fresh result becomes the newest entry for that SQL. If your tables are rebuilt on a schedule, set a [cache duration](#cache-duration-per-project) that fits that schedule.
 

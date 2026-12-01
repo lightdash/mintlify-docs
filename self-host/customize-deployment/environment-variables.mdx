@@ -92,14 +92,16 @@ Variables that control the scheduler worker and background cleanup jobs.
 | `SCHEDULER_ENABLED`              | Enables/Disables the scheduler worker that triggers the scheduled deliveries. (default=true)                                    |
 | `SCHEDULER_CONCURRENCY`          | How many scheduled delivery jobs can be processed concurrently. (default=3)                                                     |
 | `SCHEDULER_JOB_TIMEOUT`          | After how many milliseconds the job should be timeout so the scheduler worker can pick other jobs. (default=600000, 10 minutes) |
+| `SCHEDULER_QUERY_POLLING_TIMEOUT` | How many milliseconds a scheduled delivery waits for each query to finish. When the wait runs out, Lightdash cancels the query and the delivery fails with `Query did not finish within <seconds>s, the query time limit for scheduled deliveries`. Must be at most 90% of `SCHEDULER_JOB_TIMEOUT`, or Lightdash doesn't start. To wait longer than 9 minutes, raise both variables. It doesn't apply to image and PDF deliveries. (default=300000, 5 minutes, or 90% of `SCHEDULER_JOB_TIMEOUT` if that is lower) |
 | `SCHEDULER_SCREENSHOT_TIMEOUT`   | Timeout in milliseconds for taking screenshots                                                                                  |
 | `SCHEDULER_SHUTDOWN_TIMEOUT`     | How many milliseconds a stopping scheduler worker waits for in-flight jobs to finish before releasing them for retry. Keep it below your pod's termination grace period. (default=60000, 1 minute) |
+| `SCHEDULER_STUCK_JOB_CHECK_BATCH_SIZE` | How many locked jobs the scheduler's stuck-job check reads and releases at a time. Lower it if the worker runs short of memory while clearing a large backlog of jobs left locked by stopped workers. (default=1000) |
 | `SCHEDULER_INCLUDE_TASKS`        | Comma-separated list of scheduler tasks to include                                                                              |
 | `SCHEDULER_EXCLUDE_TASKS`        | Comma-separated list of scheduler tasks to exclude                                                                              |
 | `SCHEDULER_POLL_INTERVAL`        | Polling interval in milliseconds for the scheduler worker to check for new jobs.                                                |
-| `QUERY_HISTORY_CLEANUP_ENABLED`  | Enables the background job that periodically deletes old query-history rows and live data source call log rows. (default=true)  |
+| `QUERY_HISTORY_CLEANUP_ENABLED`  | Enables the background job that periodically deletes old query-history rows and live source call log rows. (default=true)  |
 | `QUERY_HISTORY_CLEANUP_SCHEDULE` | Cron expression controlling how often query history is cleaned up. (default=`0 2 * * *`)                                          |
-| `QUERY_HISTORY_RETENTION_DAYS`   | How many days the cleanup job keeps query-history rows and live data source call log rows before deleting them. (default=32)    |
+| `QUERY_HISTORY_RETENTION_DAYS`   | How many days the cleanup job keeps query-history rows and live source call log rows before deleting them. (default=32)    |
 | `APP_STATE_HISTORY_CLEANUP_ENABLED` | Enables the background job that periodically deletes old data app shared-state history versions. (default=true)              |
 | `APP_STATE_HISTORY_RETENTION_DAYS` | How many days the cleanup job keeps data app shared-state history versions before deleting them. (default=90)                 |
 | `APP_STATE_HISTORY_KEEP_VERSIONS` | How many of each key's newest shared-state history versions are always kept, regardless of age. (default=50)                   |
@@ -722,7 +724,7 @@ Enterprise-only. Sandboxes execute through [E2B](https://e2b.dev/). For setup st
 
 | Variable                          | Description                                                                                                                                          |
 | :-------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `APPS_RUNTIME_ENABLED`            | Enables the data apps runtime. (default=false)                                                                                                       |
+| `APPS_RUNTIME_ENABLED`            | Turns data apps on for every organization, even without AI agents. Without it, data apps are on for organizations with AI agents once a sandbox provider is configured. (default=false) |
 | `APPS_CODING_AGENT`               | Coding agent used to generate Data apps: `claude` (default) or `codex`. Codex uses `OPENAI_API_KEY` unless `AI_DEFAULT_PROVIDER=bedrock`.             |
 | `APP_RUNTIME_LIGHTDASH_ORIGIN`    | Origin the sandbox uses to call back into Lightdash. Defaults to `SITE_URL`.                                                                          |
 | `APP_RUNTIME_CDN_ORIGIN`          | Origin where built app bundles are served from (CDN in front of `APPS_S3_BUCKET`).                                                                    |
@@ -877,6 +879,7 @@ To manage only organization settings, such as allowed email domains and the defa
 | `LD_SETUP_SERVICE_ACCOUNT_TOKEN`     | A pre-set token for the service account, must start with `ldsvc_` prefix                                                                          |
 | `LD_SETUP_USER_ATTRIBUTES`           | JSON array declaring [user attributes and group-value mappings](#declare-user-attributes) to reconcile on every deploy.                           |
 | `LD_SETUP_GROUP_PROJECT_ACCESS`      | JSON array declaring [group → project role assignments](#declare-group--project-access) to reconcile on every deploy.                             |
+| `LD_SETUP_ANALYTICS_PROJECT`         | When `true`, creates the [usage analytics project](/workspace-admin/usage-analytics-project) on server start if the organization doesn't have one. Lightdash creates it as the `LD_SETUP_ADMIN_EMAIL` admin, or as an active organization admin when that's unset. Failures are logged and don't stop the server. (default=false) |
 
 ## Initialize multiple projects
 
