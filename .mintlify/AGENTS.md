@@ -11,6 +11,16 @@ These rules govern every change. The full system — doc-type contracts and the 
 - **Document intended behavior.** A bug, a workaround for one, or behavior someone is changing stays out of the docs; report it to the team that owns the feature instead. A limit the product is designed to have is a fact and belongs on the feature's page, with the supported way to get the same result when there is one.
 - **Size the addition to its container.** A missing detail joins the sentence, paragraph, or bullet that already covers the topic, and gets no heading, paragraph, or callout of its own. A bullet or a table cell stays one line: when the detail needs more, write it on the canonical page and link to it.
 
+### Say what each claim rests on
+
+For every new or changed claim about how the product behaves, tell the person you're working with what it rests on, and put the same line in the PR description:
+
+- **A person told you.** Trust it. Check it in the product source when the check is quick, and say so if the code disagrees. Write "Evidence: a teammate said it".
+- **Code only.** You read it in the product source and no person has confirmed it. Write "Evidence: code review only, not confirmed by a human", so the person and the reviewer know to check it.
+- **Not clear from the code.** When the source leaves doubt about what the product does, ask the person whether to reproduce it in the product before you document it.
+
+This repository is public: the PR description never quotes an internal message or names a customer. When your tooling writes the evidence line for you, don't add a second one.
+
 ## Placement and naming
 
 - **Deciding where something goes?** Run `aube run render:ia-map` for the annotated area tree, and see Placement in [`ia-rules.md`](.mintlify/ia-rules.md) for edge cases and new topics.
