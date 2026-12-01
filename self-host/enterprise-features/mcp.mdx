@@ -33,6 +33,8 @@ Lightdash includes the OAuth server; you don't need a separate OAuth service. Or
 
 `run_metric_query` has no separate MCP variable — its row cap is `AI_COPILOT_MAX_QUERY_LIMIT` (default 5000), the same instance-wide setting that limits AI agent queries (see [AI agent environment variables](/self-host/customize-deployment/environment-variables#ai-agents)). It isn't configurable per organization, and a requested limit above the cap is clamped without the response saying so.
 
+The [`query`](/agents/lightdash-mcp#query-pipelines) tool doesn't read that variable. Each `query` node returns up to 500 rows by default and at most 5,000.
+
 To reduce the filter-related query schema sent to the model, enable [compact filter expressions](/self-host/enterprise-features/ai-agents#compact-filter-expressions). That section covers deployment and client-refresh requirements.
 
 ## MCP URL format
@@ -78,6 +80,34 @@ Lightdash 2.580.0 and later accepts [OAuth client ID metadata documents](https:/
 <Note>
   Versions 2.580.0–2.589.3 reject client ID metadata documents that advertise extra grant types, which Claude's document does — you need 2.589.4 or later.
 </Note>
+
+### Connect through a gateway on another hostname
+
+Some MCP clients reach Lightdash through a gateway on a different hostname from `SITE_URL`. These clients send the gateway URL as the OAuth `resource` parameter. With [agent identity](/agents/agent-identity) on for the instance or organization, Lightdash accepts only its own URLs as `resource`: `SITE_URL`, `SITE_URL/api/v1/mcp` and the project MCP URLs. Lightdash rejects the gateway URL with `invalid_target`, and sign-in fails. With agent identity off, Lightdash ignores `resource`, and you don't need this setting.
+
+To accept the gateway URLs, list them in `AUTH_OAUTH_SERVER_MCP_RESOURCE_ALIASES`, separated by commas. Then restart the backend:
+
+```bash
+AUTH_OAUTH_SERVER_MCP_RESOURCE_ALIASES=https://mcp-gateway.example.com,https://mcp-gateway.example.com/lightdash
+```
+
+Add the exact value that each client sends as `resource`. Most clients send the MCP server URL from their configuration. Lightdash ignores one trailing slash and compares the rest of the text exactly. An entry doesn't cover its sub-paths. For example, if a client sends `https://mcp-gateway.example.com/lightdash/projects/<uuid>`, add that full URL.
+
+MCP clients that parse the URL, such as the official TypeScript SDK, send it in normalized form. An entry in any other form never matches a request, so Lightdash doesn't start with one. Each entry must:
+
+- Start with `https://` and have a host.
+- Use a lowercase hostname.
+- Leave out the default port, `:443`.
+- Percent-encode the path and contain no `.` or `..` segments.
+- Have no query string, fragment, username, password, spaces or backslashes.
+- End with at most one trailing slash.
+- Not be one of Lightdash's own URLs: `SITE_URL`, `SITE_URL/api/v1/mcp` or a project MCP URL. Lightdash already accepts those.
+
+If an entry is invalid, Lightdash doesn't start. The startup error names the variable, the position of the entry in the list, such as `Entry 2`, and the reason. The error doesn't print the entry.
+
+The setting changes only which `resource` values Lightdash accepts. Lightdash still issues tokens for its own MCP endpoint. It still rejects any `resource` that isn't in the list with `invalid_target`. Every other OAuth check stays the same.
+
+The OAuth discovery documents, such as `/.well-known/oauth-protected-resource`, still name `SITE_URL`. Some MCP clients compare that value with the URL they connect to. The official TypeScript SDK does, and it refuses to sign in when the two differ. If your gateway presents its own hostname to clients, it must serve or rewrite these documents with its own URL.
 
 ## Troubleshooting
 
