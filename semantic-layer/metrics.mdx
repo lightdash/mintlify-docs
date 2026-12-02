@@ -303,6 +303,8 @@ Here are all of the properties you can customize:
 | [filters](#filters)                               | No       | array                    | You can add filter logic to limit the values included in the metric calculation. You can add many filters. See which filter types are supported [here](#filters).                                                                                                                              |
 | [required_attributes](/workspace-admin/user-attributes#metric-access-control) | No | object | Limits access to users with those attributes (AND logic). Column-level metrics inherit this from their dimension unless set. |
 | [any_attributes](/workspace-admin/user-attributes#metric-access-control) | No | object | Limits access to users with at least one of those attributes (OR logic). Column-level metrics inherit this from their dimension unless set. |
+| [semi_additive](#semi-additive-metrics)           | No       | object                   | Aggregates only the rows at the first or last value of a time dimension. Use it for balances, inventory, and other values that don't add up across time.                                                                                                                                      |
+| [level_of_detail](#level-of-detail-metrics)       | No       | object                   | Aggregates the metric at its own grain instead of the dimensions selected in the query.                                                                                                                                                                                                      |
 | [tags](#tags)                                     | No       | string[]                 | An array of string tags for categorizing and filtering metrics programmatically. Tags can be used by AI agents, API filters, and other backend workflows. See [tags](#tags).                                                                                                                    |
 
 ## Metric types
@@ -2159,199 +2161,299 @@ metrics:
 ```
 </CodeGroup>
 
-## Level of detail metrics
+## Semi-additive metrics
 
-When you build a query in Lightdash, every metric in the results is grouped by the dimensions you've selected. This is usually what you want, but sometimes you need a metric to be calculated at a different granularity than the rest of the query. For example, you might want a denominator that stays at a coarser grain even when you add more dimensions to the view.
+A semi-additive metric adds up across most dimensions but not across time. Account balances, inventory levels, and headcount are the usual cases: summing a balance across accounts gives a total, but summing it across days counts the same money once per day.
 
-This is commonly known as a "level of detail" (LOD) calculation. The idea is that certain metrics should _ignore_ specific dimensions during aggregation, so their values remain stable regardless of how the data is sliced.
-
-_Coming to the [demo site](https://demo.lightdash.com/projects/d496d901-a76d-4916-9eae-b81bc7337013/home) soon._
-
-### The problem
-
-This comes up most often with percentage or ratio metrics. Consider this scenario: you want to calculate **"what % of accounts in each segment have Won deals?"** and you want to break this down by deal plan.
-
-The numerator (accounts with Won deals) should naturally vary by plan. But the denominator (total accounts in the segment) should not. There are 152 Enterprise accounts regardless of which plan you're analyzing.
-
-When you join accounts to deals and group by both segment and plan, the denominator gets scoped to only the accounts that have deals in that plan. This is the default behavior in any BI tool that uses a join-then-group approach.
-
-**Without level of detail (denominator grouped by plan):**
-
-<div className="sticky-first-col">
-
-| Segment | Plan | Accounts with Won Deals | Total Accounts | % |
-|---|---|---|---|---|
-| Enterprise | Basic | 36 | 107 | 33.6% |
-| Enterprise | Professional | 13 | 46 | 28.3% |
-
-</div>
-
-The total accounts column shows **107** and **46** because only accounts that have deals in that specific plan are included in the count.
-
-**With level of detail (denominator independent of plan):**
-
-<div className="sticky-first-col">
-
-| Segment | Plan | Accounts with Won Deals | Total Accounts | % |
-|---|---|---|---|---|
-| Enterprise | Basic | 36 | 152 | 23.7% |
-| Enterprise | Professional | 13 | 152 | 8.6% |
-
-</div>
-
-The total accounts column stays at **152** because the denominator is computed independently of the plan dimension. This is achieved by pre-computing the denominator in a separate CTE in your dbt model.
-
-### The workaround
-
-The solution is to pre-compute the coarser-grain metric (total accounts per segment) in your dbt model, so it is always correct regardless of which dimensions are selected in Lightdash.
-
-**Step 1: Pre-compute the denominator in your dbt model**
-
-<Accordion title="SQL model">
-```sql
-with segment_totals as (
-    select
-        segment,
-        count(distinct account_id) as total_accounts_in_segment
-    from {{ ref('accounts') }}
-    group by segment
-),
-
-account_deals as (
-    select
-        a.account_id,
-        a.segment,
-        d.deal_id,
-        d.plan,
-        d.stage
-    from {{ ref('accounts') }} a
-    inner join {{ ref('deals') }} d on a.account_id = d.account_id
-)
-
-select
-    ad.*,
-    st.total_accounts_in_segment
-from account_deals ad
-left join segment_totals st on ad.segment = st.segment
-```
-</Accordion>
-
-**Step 2: Define the metrics in your YAML**
+Add `semi_additive` to a metric to aggregate only the rows at the last (or first) value of a time dimension.
 
 <CodeGroup>
 ```yaml dbt v1.10+
 models:
-  - name: account_deal_metrics
-    config:
-      meta:
-        metrics:
-          pct_accounts_with_won_deals:
-            type: number
-            label: "% Accounts with Won Deals"
-            format: percent
-            sql: ${unique_accounts_with_won_deals} / NULLIF(${segment_total_accounts}, 0)
+  - name: bank_balances
     columns:
-      - name: account_id
+      - name: balance
         config:
           meta:
-            dimension:
-              type: string
-              hidden: true
             metrics:
-              unique_accounts_with_won_deals:
-                type: count_distinct
-                filters:
-                  - stage: 'Won'
-      - name: segment
-        config:
-          meta:
-            dimension:
-              type: string
-      - name: plan
-        config:
-          meta:
-            dimension:
-              type: string
-      - name: total_accounts_in_segment
-        config:
-          meta:
-            dimension:
-              type: number
-            metrics:
-              segment_total_accounts:
-                type: max
+              closing_balance:
+                type: sum
+                semi_additive:
+                  time_dimension: balance_date
+              opening_balance:
+                type: sum
+                semi_additive:
+                  time_dimension: balance_date
+                  position: first
+              latest_balance:
+                type: sum
+                semi_additive:
+                  time_dimension: balance_date
+                  group_by: [customer_id, account_type]
 ```
 
 ```yaml dbt v1.9 and earlier
 models:
-  - name: account_deal_metrics
-    meta:
-      metrics:
-        pct_accounts_with_won_deals:
-          type: number
-          label: "% Accounts with Won Deals"
-          format: percent
-          sql: ${unique_accounts_with_won_deals} / NULLIF(${segment_total_accounts}, 0)
+  - name: bank_balances
     columns:
-      - name: account_id
+      - name: balance
         meta:
-          dimension:
-            type: string
-            hidden: true
           metrics:
-            unique_accounts_with_won_deals:
-              type: count_distinct
-              filters:
-                - stage: 'Won'
-      - name: segment
-        meta:
-          dimension:
-            type: string
-      - name: plan
-        meta:
-          dimension:
-            type: string
-      - name: total_accounts_in_segment
-        meta:
-          dimension:
-            type: number
-          metrics:
-            segment_total_accounts:
-              type: max
+            closing_balance:
+              type: sum
+              semi_additive:
+                time_dimension: balance_date
+            opening_balance:
+              type: sum
+              semi_additive:
+                time_dimension: balance_date
+                position: first
+            latest_balance:
+              type: sum
+              semi_additive:
+                time_dimension: balance_date
+                group_by: [customer_id, account_type]
 ```
 
 ```yaml Lightdash YAML
 type: model
-name: account_deal_metrics
-
-dimensions:
-  - name: account_id
-    type: string
-    hidden: true
-  - name: segment
-    type: string
-  - name: plan
-    type: string
-  - name: total_accounts_in_segment
-    type: number
+name: bank_balances
 
 metrics:
-  unique_accounts_with_won_deals:
-    type: count_distinct
-    sql: ${TABLE}.account_id
-    filters:
-      - stage: 'Won'
-  segment_total_accounts:
-    type: max
-    sql: ${TABLE}.total_accounts_in_segment
-  pct_accounts_with_won_deals:
-    type: number
-    label: "% Accounts with Won Deals"
-    format: percent
-    sql: ${unique_accounts_with_won_deals} / NULLIF(${segment_total_accounts}, 0)
+  closing_balance:
+    type: sum
+    sql: ${TABLE}.balance
+    semi_additive:
+      time_dimension: balance_date
+  opening_balance:
+    type: sum
+    sql: ${TABLE}.balance
+    semi_additive:
+      time_dimension: balance_date
+      position: first
+  latest_balance:
+    type: sum
+    sql: ${TABLE}.balance
+    semi_additive:
+      time_dimension: balance_date
+      group_by: [customer_id, account_type]
 ```
 </CodeGroup>
 
-The key insight is that `total_accounts_in_segment` is pre-computed in the SQL and is the same value for every row in a segment. Using `max` as the aggregation returns the correct segment-level total, regardless of what other dimensions (like `plan`) are in the query.
+| Property         | Required | Value              | Description                                                                                                        |
+| :--------------- | :------: | :----------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `time_dimension` | Yes      | dimension          | The dimension the metric isn't additive over. Reference a joined table's dimension as `table.dimension`.            |
+| `position`       | No       | `last` or `first`  | Which rows to aggregate. Defaults to `last`.                                                                        |
+| `group_by`       | No       | dimension or array | Dimensions that identify an entity. The last row is picked for each entity instead of once for each result row.     |
 
-The `pct_accounts_with_won_deals` metric then divides the numerator (which correctly varies by plan) by the denominator (which stays fixed per segment).
+### How the last date is picked
+
+Consider balance snapshots where accounts don't all report on the same dates:
+
+| customer_id | account_type | balance_date | balance |
+| :---------- | :----------- | :----------- | ------: |
+| cust-001    | checking     | 2024-03-15   |     200 |
+| cust-001    | savings      | 2024-03-30   |     210 |
+| cust-001    | checking     | 2025-03-20   |     300 |
+| cust-001    | savings      | 2025-03-20   |     310 |
+| cust-002    | checking     | 2025-03-30   |     200 |
+| cust-002    | savings      | 2025-03-30   |     310 |
+
+Grouped by year, the three metrics return:
+
+| Year | `closing_balance` | `latest_balance` |
+| :--- | ----------------: | ---------------: |
+| 2024 |               210 |              410 |
+| 2025 |               510 |            1,120 |
+
+- **The last date is picked for each result row.** 2024 ends on March 30 and 2025 ends on March 30. Group by month to get one closing balance for each month, or by customer to get each customer's own last date.
+- **Without `group_by`, only rows on that exact date count.** In 2024 the checking account has no snapshot on March 30, so `closing_balance` is the savings balance alone. In 2025, cust-001 last reported on March 20 and is left out.
+- **With `group_by`, each entity keeps its own last row.** `latest_balance` adds up the latest balance of every account, whichever date it was reported on. Use it when your table only has a row on the days a value changed.
+- **Dimension filters apply first.** With a date filter, the metric uses the last date inside the filtered range.
+- **The last date is the last date with a row**, whether or not the metric's value on that row is null or excluded by the metric's own [filters](#filters).
+
+## Level of detail metrics
+
+When you build a query in Lightdash, every metric in the results is grouped by the dimensions you've selected. A level of detail metric is aggregated at its own grain instead, so you can compare a row to its group total, average a per-customer value, or keep a denominator stable while you add dimensions.
+
+Add `level_of_detail` to a metric with exactly one of `fixed`, `include`, or `exclude`.
+
+<CodeGroup>
+```yaml dbt v1.10+
+models:
+  - name: orders
+    config:
+      meta:
+        metrics:
+          share_of_all_categories:
+            type: number
+            format: percent
+            sql: ${total_revenue} / NULLIF(${revenue_all_categories}, 0)
+    columns:
+      - name: amount
+        config:
+          meta:
+            metrics:
+              total_revenue:
+                type: sum
+              average_revenue_per_customer:
+                type: sum
+                level_of_detail:
+                  include: [customer_id]
+                  aggregate: average
+              region_revenue:
+                type: sum
+                level_of_detail:
+                  fixed: [customers.region]
+              overall_revenue:
+                type: sum
+                level_of_detail:
+                  fixed: []
+              revenue_all_categories:
+                type: sum
+                level_of_detail:
+                  exclude: [category]
+```
+
+```yaml dbt v1.9 and earlier
+models:
+  - name: orders
+    meta:
+      metrics:
+        share_of_all_categories:
+          type: number
+          format: percent
+          sql: ${total_revenue} / NULLIF(${revenue_all_categories}, 0)
+    columns:
+      - name: amount
+        meta:
+          metrics:
+            total_revenue:
+              type: sum
+            average_revenue_per_customer:
+              type: sum
+              level_of_detail:
+                include: [customer_id]
+                aggregate: average
+            region_revenue:
+              type: sum
+              level_of_detail:
+                fixed: [customers.region]
+            overall_revenue:
+              type: sum
+              level_of_detail:
+                fixed: []
+            revenue_all_categories:
+              type: sum
+              level_of_detail:
+                exclude: [category]
+```
+
+```yaml Lightdash YAML
+type: model
+name: orders
+
+metrics:
+  total_revenue:
+    type: sum
+    sql: ${TABLE}.amount
+  average_revenue_per_customer:
+    type: sum
+    sql: ${TABLE}.amount
+    level_of_detail:
+      include: [customer_id]
+      aggregate: average
+  region_revenue:
+    type: sum
+    sql: ${TABLE}.amount
+    level_of_detail:
+      fixed: [customers.region]
+  overall_revenue:
+    type: sum
+    sql: ${TABLE}.amount
+    level_of_detail:
+      fixed: []
+  revenue_all_categories:
+    type: sum
+    sql: ${TABLE}.amount
+    level_of_detail:
+      exclude: [category]
+  share_of_all_categories:
+    type: number
+    format: percent
+    sql: ${total_revenue} / NULLIF(${revenue_all_categories}, 0)
+```
+</CodeGroup>
+
+| Property    | Value              | Description                                                                                                                                                                                                         |
+| :---------- | :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fixed`     | dimension or array | Aggregate at exactly these dimensions and ignore the selected ones. An empty list gives the grand total.                                                                                                            |
+| `include`   | dimension or array | Aggregate at the selected dimensions plus these, then re-aggregate to the selected dimensions.                                                                                                                      |
+| `exclude`   | dimension or array | Aggregate at the selected dimensions minus these. An excluded dimension that isn't selected has no effect. Excluding a date dimension, such as `order_date`, excludes all of its time intervals.                                                                                                          |
+| `aggregate` | string             | How values are re-aggregated: `sum`, `average`, `min`, `max`, `count`, or `median`. Defaults to `sum` for `sum`, `count`, and `count_distinct` metrics, `min` for `min`, `max` for `max`, and `average` otherwise. |
+
+The metric's `type` and `sql` define the aggregation at the metric's grain. `aggregate` applies when a result row covers several values of that grain, and each value counts once.
+
+### How each kind behaves
+
+These examples use ten orders from four customers. Alice and Bob are in the North region, Carol and Dan in the South.
+
+| customer | region | orders | revenue |
+| :------- | :----- | -----: | ------: |
+| Alice    | North  |      4 |   1,000 |
+| Bob      | North  |      2 |     300 |
+| Carol    | South  |      3 |     600 |
+| Dan      | South  |      1 |     200 |
+
+**`include`** aggregates for each customer first, then averages. Grouped by region:
+
+| Region | `total_revenue` | `average_revenue_per_customer` |
+| :----- | --------------: | -----------------------------: |
+| North  |           1,300 |                            650 |
+| South  |             800 |                            400 |
+
+**`fixed`** ignores the other selected dimensions. Grouped by customer and region, `region_revenue` repeats the region's total and `overall_revenue` repeats the grand total:
+
+<div className="sticky-first-col">
+
+| Customer | Region | `total_revenue` | `region_revenue` | `overall_revenue` |
+| :------- | :----- | --------------: | ---------------: | ----------------: |
+| Alice    | North  |           1,000 |            1,300 |             2,100 |
+| Bob      | North  |             300 |            1,300 |             2,100 |
+| Carol    | South  |             600 |              800 |             2,100 |
+| Dan      | South  |             200 |              800 |             2,100 |
+
+</div>
+
+**`exclude`** drops a selected dimension from the metric's grain, which gives you a denominator for a share. Grouped by region and category:
+
+<div className="sticky-first-col">
+
+| Region | Category    | `total_revenue` | `revenue_all_categories` | `share_of_all_categories` |
+| :----- | :---------- | --------------: | -----------------------: | ------------------------: |
+| North  | Clothing    |             500 |                    1,300 |                     38.5% |
+| North  | Electronics |             800 |                    1,300 |                     61.5% |
+| South  | Clothing    |             100 |                      800 |                     12.5% |
+| South  | Electronics |             700 |                      800 |                     87.5% |
+
+</div>
+
+### Filters apply to every level of detail metric
+
+The query's dimension filters apply before a level of detail metric is aggregated, for `fixed`, `include`, and `exclude` alike. Filter the example to Alice, and `region_revenue` returns 1,000: the North total of the rows that pass the filter.
+
+To keep a total that ignores a filter, pre-compute it as a column in your dbt model.
+
+## Limits of semi-additive and level of detail metrics
+
+- Supported metric types are `sum`, `count`, `count_distinct`, `average`, `min`, `max`, `median`, and `percentile`.
+- A metric can't set both `semi_additive` and `level_of_detail`, and a level of detail metric can't be built on another one.
+- Query filters apply to every level of detail metric, including `fixed`. This differs from Tableau, Snowflake, and Databricks, which compute `FIXED` before dimension filters.
+- A semi-additive metric picks its last date for each result row. This differs from dbt MetricFlow, which picks one date for each time period across every other group. Snowflake `NON ADDITIVE BY` behaves like Lightdash.
+- To pick the last row for each entity, set `group_by`. This matches dbt MetricFlow `window_groupings`; Snowflake and Databricks have no equivalent.
+- [Fanout protection](/semantic-layer/joins#sql-fanouts) needs a primary key on the metric's table, as it does for every other metric.
+- Period-over-period comparisons return an error for these metrics.
+- A query can't combine them with a `number` metric that wraps another metric in an aggregate function, such as `sum(${max_metric})`.
+- [Pre-aggregates](/semantic-layer/pre-aggregates) never serve them. A query that selects one runs on your warehouse.
+- Custom metrics created in the Explore view can't use these properties.
+- **View underlying data** on a semi-additive metric shows only the rows on the first or last date. On a level of detail metric, it shows the rows of the cell you selected, which can be fewer than the rows the value was computed from.
