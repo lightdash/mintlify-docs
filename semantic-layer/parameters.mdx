@@ -255,7 +255,7 @@ Each parameter is a key-value pair: the key is the parameter name (alphanumeric 
 | `description`            | No       | string                                                   | A description of the parameter.                                                                                    |
 | `type`                   | No       | `"string"`, `"number"`, or `"date"`                      | The type of the parameter. Defaults to `"string"` if not specified.                                                |
 | `options`                | No       | Array of strings, numbers, or `{ label, value }` objects | A list of possible values for the parameter.                                                                       |
-| `default`                | No       | string, number, or array of strings/numbers              | The default value(s) for the parameter. When using labeled options, the default must match a `value`, not a `label`. For `type: date`, `today` resolves to the current date at query time (see [Dynamic date defaults](#dynamic-date-defaults)). |
+| `default`                | No       | string, number, or array of strings/numbers              | The default value(s) for the parameter. When using labeled options, the default must match a `value`, not a `label`. For `type: date`, `today` and relative values such as `7 days ago` resolve to a date at query time (see [Dynamic date defaults](#dynamic-date-defaults)). |
 | `multiple`               | No       | boolean                                                  | Whether the parameter input will be a multi-select. On a `type: "date"` parameter, the multi-select replaces the date picker. |
 | `allow_custom_values`    | No       | boolean                                                  | Whether users can input custom values beyond predefined options.                                                  |
 | `options_from_dimension` | No       | Object                                                   | Get parameter options from a dimension in a model. Requires `model` and `dimension` arguments (see below).        |
@@ -283,7 +283,7 @@ Static `options` can be plain values or `{ label, value }` objects when the disp
 
 #### Dynamic date defaults
 
-A `type: date` parameter accepts a static `YYYY-MM-DD` default or the keyword `today`:
+A `type: date` parameter accepts a static `YYYY-MM-DD` default, the keyword `today`, or a relative default in the form `N days ago`, `N weeks ago`, `N months ago` or `N years ago`:
 
 ```yaml
 parameters:
@@ -291,12 +291,18 @@ parameters:
     label: "Period to"
     type: "date"
     default: today
+  period_from:
+    label: "Period from"
+    type: "date"
+    default: 14 days ago
 ```
 
-`today` is resolved every time a query runs, so dashboards, scheduled deliveries, and API calls that do not set the parameter always use the current date. The date picker opens pre-filled with today's date and stays fully editable, so viewers can still pick any other date.
+`today` and relative defaults are resolved every time a query runs, so dashboards, scheduled deliveries, and API calls that do not set the parameter always use a date counted from the current day. The date picker opens pre-filled with the resolved date and stays fully editable, so viewers can still pick any other date.
+
+`N` must be a whole number of at least 1, and the singular unit also works (`1 month ago`). Subtracting months or years from a day that doesn't exist in the target month lands on that month's last day, so `1 month ago` on March 31 resolves to the last day of February. Lightdash shows a warning, not a compile error, for a date default that isn't `YYYY-MM-DD`, `today` or a relative default.
 
 <Note>
-  `today` is evaluated in the project's [query timezone](/workspace-admin/set-project-timezone). Projects with intraday data close to midnight should check that this timezone matches the one their metrics are reported in.
+  `today` and relative defaults are evaluated in the project's [query timezone](/workspace-admin/set-project-timezone). Projects with intraday data close to midnight should check that this timezone matches the one their metrics are reported in.
 </Note>
 
 Other dynamic defaults, such as expressions or references to other parameters, are not supported yet. Follow [this issue](https://github.com/lightdash/lightdash/issues/25809) for progress.
