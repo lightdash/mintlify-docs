@@ -2444,26 +2444,16 @@ The query's dimension filters apply before a level of detail metric is aggregate
 
 To keep a total that ignores a filter, pre-compute it as a column in your dbt model.
 
-## Semi-additive and level of detail metrics compared with other tools
-
-If you're moving a definition from another tool, these are the behaviors to check.
-
-| Behavior                                         | Lightdash                           | Elsewhere                                                                                                                       |
-| :----------------------------------------------- | :---------------------------------- | :------------------------------------------------------------------------------------------------------------------------------ |
-| Semi-additive last date                          | Picked for each result row          | Snowflake `NON ADDITIVE BY` does the same. dbt MetricFlow picks one date for each queried time period, across all other groups. |
-| Last row for each entity                         | `group_by`                          | dbt MetricFlow `window_groupings`. Snowflake and Databricks have no equivalent.                                                 |
-| Query filters and `fixed`                        | Applied before the metric           | Tableau, Snowflake, and Databricks compute `FIXED` before dimension filters.                                                    |
-| Query filters and `include` or `exclude`         | Applied before the metric           | Same in Tableau and Snowflake.                                                                                                  |
-| Re-aggregation of a finer grain                  | `aggregate` on the metric           | Tableau and Snowflake wrap the expression in an outer aggregate. Databricks uses `outer_aggregate`.                             |
-
 ## Limits of semi-additive and level of detail metrics
 
 - Supported metric types are `sum`, `count`, `count_distinct`, `average`, `min`, `max`, `median`, and `percentile`.
 - A metric can't set both `semi_additive` and `level_of_detail`, and a level of detail metric can't be built on another one.
+- Query filters apply to every level of detail metric, including `fixed`. This differs from Tableau, Snowflake, and Databricks, which compute `FIXED` before dimension filters.
+- A semi-additive metric picks its last date for each result row. This differs from dbt MetricFlow, which picks one date for each time period across every other group. Snowflake `NON ADDITIVE BY` behaves like Lightdash.
+- To pick the last row for each entity, set `group_by`. This matches dbt MetricFlow `window_groupings`; Snowflake and Databricks have no equivalent.
 - [Fanout protection](/semantic-layer/joins#sql-fanouts) needs a primary key on the metric's table, as it does for every other metric.
 - Period-over-period comparisons return an error for these metrics.
 - A query can't combine them with a `number` metric that wraps another metric in an aggregate function, such as `sum(${max_metric})`.
 - [Pre-aggregates](/semantic-layer/pre-aggregates) never serve them. A query that selects one runs on your warehouse.
 - Custom metrics created in the Explore view can't use these properties.
 - **View underlying data** on a semi-additive metric shows only the rows on the first or last date. On a level of detail metric, it shows the rows of the cell you selected, which can be fewer than the rows the value was computed from.
-- Each of these metrics adds one scan of the joined tables to the query.
