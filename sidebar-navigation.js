@@ -187,6 +187,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Pylon","href":"/integrations/live-sources/pylon","parents":["Integrations","Live sources"]},
 {"title":"Salesforce","href":"/integrations/live-sources/salesforce","parents":["Integrations","Live sources"]},
 {"title":"Sentry","href":"/integrations/live-sources/sentry","parents":["Integrations","Live sources"]},
+{"title":"Statsig","href":"/integrations/live-sources/statsig","parents":["Integrations","Live sources"]},
 {"title":"Stripe","href":"/integrations/live-sources/stripe","parents":["Integrations","Live sources"]},
 {"title":"Supabase","href":"/integrations/live-sources/supabase","parents":["Integrations","Live sources"]},
 {"title":"YouTube Analytics","href":"/integrations/live-sources/youtube-analytics","parents":["Integrations","Live sources"]},
