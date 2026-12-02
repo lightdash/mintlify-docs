@@ -1025,6 +1025,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Get file","href":"/api-reference/files/get-file","parents":["Reference","Files"]},
 {"title":"Get favorites","href":"/api-reference/content/get-favorites","parents":["Reference","Content"]},
 {"title":"Toggle favorite","href":"/api-reference/content/toggle-favorite","parents":["Reference","Content"]},
+{"title":"Reorder favorites","href":"/api-reference/content/reorder-favorites","parents":["Reference","Content"]},
 {"title":"Set explores","href":"/api-reference/projects/set-explores","parents":["Reference","Projects"]},
 {"title":"List explores","href":"/api-reference/projects/list-explores","parents":["Reference","Projects"]},
 {"title":"Get explore","href":"/api-reference/projects/get-explore","parents":["Reference","Projects"]},
