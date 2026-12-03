@@ -997,6 +997,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Update project access for group","href":"/api-reference/user-groups/update-project-access-for-group","parents":["Reference","User Groups"]},
 {"title":"Remove project access from group","href":"/api-reference/user-groups/remove-project-access-from-group","parents":["Reference","User Groups"]},
 {"title":"Get Google Drive access token","href":"/api-reference/integrations/get-google-drive-access-token","parents":["Reference","Integrations"]},
+{"title":"Create a blank Google spreadsheet for a sync","href":"/api-reference/integrations/create-a-blank-google-spreadsheet-for-a-sync","parents":["Reference","Integrations"]},
 {"title":"Upload to Google Sheet","href":"/api-reference/integrations/upload-to-google-sheet","parents":["Reference","Integrations"]},
 {"title":"Upload rows to Google Sheet","href":"/api-reference/integrations/upload-rows-to-google-sheet","parents":["Reference","Integrations"]},
 {"title":"Install GitLab integration","href":"/api-reference/install-gitlab-integration","parents":["Reference","API Reference"]},
