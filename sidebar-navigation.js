@@ -487,6 +487,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Create AI agent thread message","href":"/api-reference/create-ai-agent-thread-message","parents":["Reference","API Reference"]},
 {"title":"Restore data app version","href":"/api-reference/restore-data-app-version","parents":["Reference","API Reference"]},
 {"title":"Post apiv1projects aiagents threads tool calls sql approval","href":"/api-reference/post-apiv1projects-aiagents-threads-tool-calls-sql-approval","parents":["Reference","API Reference"]},
+{"title":"Report page tool result","href":"/api-reference/report-page-tool-result","parents":["Reference","API Reference"]},
 {"title":"Post apiv1projects aiagents threads stream","href":"/api-reference/post-apiv1projects-aiagents-threads-stream","parents":["Reference","API Reference"]},
 {"title":"Post apiv1projects aiagents threads messages interrupt","href":"/api-reference/post-apiv1projects-aiagents-threads-messages-interrupt","parents":["Reference","API Reference"]},
 {"title":"Post apiv1projects aiagents threads messages steers","href":"/api-reference/post-apiv1projects-aiagents-threads-messages-steers","parents":["Reference","API Reference"]},
