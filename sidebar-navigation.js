@@ -791,6 +791,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Create share URL","href":"/api-reference/share-links/create-share-url","parents":["Reference","Share links"]},
 {"title":"Get scheduler logs","href":"/api-reference/schedulers/get-scheduler-logs","parents":["Reference","Schedulers"]},
 {"title":"List scheduler runs","href":"/api-reference/schedulers/list-scheduler-runs","parents":["Reference","Schedulers"]},
+{"title":"List runs for one scheduler","href":"/api-reference/schedulers/list-runs-for-one-scheduler","parents":["Reference","Schedulers"]},
 {"title":"Get run logs","href":"/api-reference/schedulers/get-run-logs","parents":["Reference","Schedulers"]},
 {"title":"List user schedulers","href":"/api-reference/schedulers/list-user-schedulers","parents":["Reference","Schedulers"]},
 {"title":"List schedulers","href":"/api-reference/schedulers/list-schedulers","parents":["Reference","Schedulers"]},
