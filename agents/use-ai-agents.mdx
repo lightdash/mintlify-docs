@@ -281,63 +281,9 @@ In Slack, agents can't run SQL when they answer with the [Slack app installer's 
 
 ## Post-process results with DuckDB and Python
 
-<Frame caption="Ask for anomalous weeks, then open Lineage to see the semantic layer step feeding a Python step, and select the Python step to read its code">
-  <iframe
-    width="100%"
-    height="420"
-    src="https://www.loom.com/embed/a59ba375ee024f109e96af15534c8ff5"
-    frameborder="0"
-    webkitallowfullscreen
-    mozallowfullscreen
-    allowfullscreen
-  />
-</Frame>
+<FeatureBadge label="Beta" /> Some questions need a step after the query: joining two explores, comparing results against an [attached CSV](#attach-a-file), ranking or bucketing rows, or fitting a forecast. Agents answer these with [multi-step queries](/agents/multi-step-queries), running governed semantic-layer queries first and then transforming their results server-side with DuckDB SQL or Python.
 
-<FeatureBadge label="Beta" /> Some questions need a step after the query: joining two explores, comparing results against an [attached CSV](#attach-a-file), ranking or bucketing rows, or fitting a forecast. For these, the agent runs one or more queries, then post-processes their results with DuckDB SQL or Python before it answers. It is off by default. [Reach out to us](mailto:support@lightdash.com) to turn it on for your organization. Once it's on, you can turn it off for an individual agent with its [Composer queries](/agents/set-up-agents#composer-queries-optional) setting.
-
-The semantic layer runs first (or the SQL query, if approved in [SQL mode](#sql-mode)). DuckDB and Python only ever see the rows those queries returned, so metric definitions, joins, [data access](/agents/data-access) rules and SQL approvals apply exactly as they do for any other query. Neither DuckDB nor Python connects to your warehouse.
-
-<Frame>
-  <img
-    alt="Your warehouse and CSV feed Lightdash, where the semantic layer, warehouse SQL and external data steps run through a DuckDB and Python sandbox to produce the result"
-    className="block dark:hidden"
-    src="/images/agents/post-process-duckdb-python_light.png"
-  />
-  <img
-    alt="Your warehouse and CSV feed Lightdash, where the semantic layer, warehouse SQL and external data steps run through a DuckDB and Python sandbox to produce the result"
-    className="hidden dark:block"
-    src="/images/agents/post-process-duckdb-python_dark.png"
-  />
-</Frame>
-
-### How it works
-
-| Step | What it runs | Where it runs |
-| --- | --- | --- |
-| **Semantic layer** | A metric query against an explore | Your warehouse, through the semantic layer |
-| **Warehouse SQL** | A read-only `SELECT` or `WITH` statement, with [approval](#how-approvals-work) | Your warehouse, in [SQL mode](#sql-mode) |
-| **DuckDB** | DuckDB SQL over the results of other steps | A sandbox inside Lightdash |
-| **Python** | pandas code over the results of other steps | A sandbox inside Lightdash |
-| **External data** | DuckDB SQL over a [CSV attached to the thread](#attach-a-file) | A sandbox inside Lightdash |
-
-A question that one metric query can answer still runs as a single query. The agent only adds DuckDB or Python steps when the question needs them.
-
-If you expect a DuckDB or Python step and the agent answers with a single metric query, ask for the step in your prompt, for example *"use Python to fit the forecast"*. The [**Queries** bar](#reading-the-result) under the result shows how many steps ran.
-
-DuckDB and Python both run in a sandboxed environment that only receives the result rows the step references, and is destroyed after each run. Python steps can use pandas, numpy, scipy, pyarrow, scikit-learn and polars. They have no network access and can't install packages.
-
-### Reading the result
-
-The agent shows the result as a card, the same way it shows a chart. Below it, the **Queries** bar shows how many steps ran. Expand it to see each step, grouped into **Sources**, **Transformations** and **Result**, or switch to **Graph** to see how they connect. **View query** shows a step's SQL and **View code** shows a Python step's code. Select a step to see its own rows, and **Back to result** to return.
-
-Opening a result runs the steps as the person viewing it, so viewers only ever see data they have access to.
-
-Next to the **Chart**/**Lineage** toggle, a quick-actions (**⋯**) menu offers **Download results**, which downloads the displayed table as CSV, and, for chart-type results, an image export option. Both need the same [CSV export permission](/workspace-admin/roles#project-roles-and-permissions) as other results — `manage:ExportCsv`, or `view:EmbedCsvExport` in an embed — which every built-in project role includes by default, from Viewer up.
-
-### Limitations
-
-- A result built with DuckDB or Python lives in its thread. It can't be saved as a chart or added to a dashboard, but you can still download it as CSV, or as an image for chart-type results. A result with a single semantic layer step and no post-processing is a regular chart and can be saved.
-- Each step is subject to the AI query row limit. A DuckDB or Python step only sees the rows the steps before it returned, so the agent aggregates early when a step would hit its limit.
+Open **Lineage** on any multi-step result to inspect each step's query, Python code, and intermediate rows, or pin a step back into the chat with **Add to chat**. See [Multi-step queries](/agents/multi-step-queries) for step types, Python libraries, saving results as charts, and limits.
 
 ## Query execution stats
 
@@ -375,13 +321,13 @@ When they apply, the tooltip also counts queries served from the [results cache]
 
 ### Data analysis and calculations
 
-AI agents can query your actual data through metric queries, field value search, and [SQL mode](#sql-mode), and can define [custom metrics](/explore/create-custom-fields) and formula [table calculations](/explore/table-calculations) on the fly. For forecasts, regressions and other statistical work, agents can [post-process results with DuckDB and Python](#post-process-results-with-duckdb-and-python). Reading result rows is subject to your [data access setting](/agents/data-access).
+AI agents can query your actual data through metric queries, field value search, and [SQL mode](#sql-mode), and can define [custom metrics](/explore/create-custom-fields) and formula [table calculations](/explore/table-calculations) on the fly. For forecasts, regressions and other statistical work, agents can run [multi-step queries](/agents/multi-step-queries) with DuckDB and Python. Reading result rows is subject to your [data access setting](/agents/data-access).
 
 ### Query and visualizations constraints
 
 Results are limited by configurable query limits set at server level to ensure good performance. These limits can only be adjusted through environment variables at the moment.
 
-AI agents can't build a [merge query](/explore/merge-queries) to join two explores with no [join configured between them](/semantic-layer/joins). When [composer queries](#post-process-results-with-duckdb-and-python) are turned on for your organization, the agent can answer this kind of question by running each explore as its own query and joining the results in a DuckDB step instead. Without composer queries on, the agent joins the explores through raw SQL in [SQL mode](#sql-mode) if you have access to it, or tells you it can't answer the question.
+When [multi-step queries](/agents/multi-step-queries) are turned on for an agent, it can join explores with no [join configured between them](/semantic-layer/joins) using a `merge` or `duckdb` step. Without multi-step queries on, the agent joins the explores through raw SQL in [SQL mode](#sql-mode) if you have access to it, or tells you it can't answer the question.
 
 A join configured between two explores doesn't go through either path: the agent's metric query pushes the whole join down to your warehouse as a single query. If a pair of explores is joined often, [add a join](/semantic-layer/joins) between them instead.
 
