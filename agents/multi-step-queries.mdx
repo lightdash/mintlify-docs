@@ -11,51 +11,51 @@ import { FeatureBadge } from '/snippets/feature-badge.jsx';
   <FeatureBadge label="Beta" />
 </div>
 
-A multi-step query runs a sequence of queries and transformations on the Lightdash server and returns only the final result. An AI assistant or [Lightdash MCP](/agents/lightdash-mcp) client pulls governed metrics from one or more explores, then joins, reshapes, aggregates, or runs Python over those results in one request — without filling its context window with raw rows or installing DuckDB or Python locally.
+A multi-step query runs a sequence of queries and transformations on the Lightdash server and returns only the final result. An AI agent or [Lightdash MCP](/agents/lightdash-mcp) client pulls governed metrics from one or more explores, then joins, reshapes, aggregates, or runs Python over those results in one request. Intermediate rows stay on the server, so they never fill the context window, and you don't need to install DuckDB or Python locally.
 
-Use multi-step queries when a question goes beyond what a single explore query can express — even when your explores are already joined and you don't have SQL Runner access:
+Use multi-step queries when a question goes beyond what a single explore query can express, even when your explores are already joined and you don't have SQL Runner access:
 
-- **Combining separate data sources:** joining explores that have no dbt join between them, or joining a warehouse explore with a [live source](/integrations/live-sources) or an [attached CSV](/agents/use-ai-agents#attach-a-file).
-- **Reshaping or re-aggregating governed results:** questions such as *"how many orders were above that customer's own average, by status?"* (which compares each order to its customer's average before regrouping by status), or a 7-day rolling average of daily signups that counts days with zero signups (building a date spine in DuckDB and joining the governed metric onto it so empty days aren't skipped).
-- **Statistics and modeling in Python:** fitting a trend line, forecast, regression, or anomaly score over governed query results.
+- **Combine separate data sources.** Join explores that have no dbt join between them, or join a warehouse explore with a [live source](/integrations/live-sources) or an [attached CSV](/agents/use-ai-agents#attach-a-file).
+- **Reshape or re-aggregate governed results.** Answer questions like *"how many orders were above that customer's own average, by status?"*, which compares each order to its customer's average before regrouping by status. You can also compute a 7-day rolling average of daily signups that counts days with zero signups. A single explore query omits empty days, so DuckDB builds a date spine and joins the governed metric onto it.
+- **Run statistics and models in Python.** Fit a trend line, forecast, regression, or anomaly score over governed query results.
 
-In each case, the source steps stay governed semantic-layer queries, and DuckDB or Python performs only the final join, reshape, or calculation on the Lightdash server.
+In each case, the source steps remain governed semantic-layer queries. DuckDB or Python performs only the final join, reshape, or calculation on the Lightdash server.
 
-<Frame caption="Two semantic-layer explores feeding a DuckDB join and a Python linear trend step in a single multi-step query">
+<Frame caption="Two semantic-layer explores joined in DuckDB and fitted with a linear trend in Python">
   <img
     className="block dark:hidden"
     src="/images/agents/multi-step-queries/lineage-overview.png"
-    alt="AI agent thread with the Lineage panel open, showing Monthly orders and Monthly payments semantic-layer steps feeding a DuckDB step and a Python trend step"
+    alt="AI agent thread with the Lineage panel open, showing Monthly orders and Monthly payments semantic-layer steps joined in DuckDB and passed to a Python trend step"
   />
   <img
     className="hidden dark:block"
     src="/images/agents/multi-step-queries/lineage-overview-dark.png"
-    alt="AI agent thread with the Lineage panel open, showing Monthly orders and Monthly payments semantic-layer steps feeding a DuckDB step and a Python trend step"
+    alt="AI agent thread with the Lineage panel open, showing Monthly orders and Monthly payments semantic-layer steps joined in DuckDB and passed to a Python trend step"
   />
 </Frame>
 
 ## Before you start
 
-Multi-step queries are on by default on Lightdash Cloud. On a self-hosted instance, enable the `compose-sql-runner` feature flag and configure results storage (and a Python sandbox for Python steps); see [Post-processing with DuckDB and Python](/self-host/enterprise-features/ai-agents#post-processing-with-duckdb-and-python).
+Multi-step queries are on by default on Lightdash Cloud. On a self-hosted instance, enable the `compose-sql-runner` feature flag, configure results storage, and add a Python sandbox if you want Python steps. See [Post-processing with DuckDB and Python](/self-host/enterprise-features/ai-agents#post-processing-with-duckdb-and-python).
 
-- **Lightdash AI agents:** Turn multi-step queries on or off per agent in the [agent's settings](/agents/set-up-agents#composer-queries-optional) (on by default once the feature is enabled). The agent needs [data access](/agents/data-access) that lets it read result rows.
-- **Lightdash MCP:** Available whenever your role can explore the project (`manage:Explore`, included in Interactive Viewer, Editor, Developer, and Admin roles). If you [pin an agent](/agents/lightdash-mcp#pin-an-agent-with-the-x-lightdash-agent-header), that agent must also have multi-step queries turned on.
-- **Warehouse SQL steps:** Running raw SQL against your warehouse requires `manage:SqlRunner` (Developer and Admin roles by default), plus [SQL mode](/agents/use-ai-agents#sql-mode) and query approval in Lightdash AI agents. DuckDB and Python steps over semantic-layer results don't require SQL Runner access or approval.
+- **Lightdash AI agents.** Turn multi-step queries on or off per agent in the [agent's settings](/agents/set-up-agents#composer-queries-optional). The setting is on by default once the feature is enabled, and the agent needs [data access](/agents/data-access) that lets it read result rows.
+- **Lightdash MCP.** Multi-step queries are available whenever your role holds `manage:Explore`, which Interactive Viewer, Editor, Developer, and Admin roles include. If you [pin an agent](/agents/lightdash-mcp#pin-an-agent-with-the-x-lightdash-agent-header), that agent must also have multi-step queries turned on.
+- **Warehouse SQL steps.** Running raw SQL against your warehouse requires `manage:SqlRunner`, which Developer and Admin roles include by default. In Lightdash AI agents, warehouse SQL steps also require [SQL mode](/agents/use-ai-agents#sql-mode) and query approval. DuckDB and Python steps over semantic-layer results require neither SQL Runner access nor approval.
 
 ## Why run transformations in Lightdash
 
-When an AI client queries a BI tool without multi-step queries, complex questions fail in two ways: either the assistant runs several separate queries and dumps thousands of raw rows into its context window to join and calculate by hand, or it falls back to raw warehouse SQL and bypasses your semantic layer.
+Without multi-step queries, complex questions fail in two ways. Either the AI client runs several separate queries and dumps thousands of raw rows into its context window to join by hand, or it falls back to raw warehouse SQL and bypasses your semantic layer.
 
-Multi-step queries solve both problems on the Lightdash server:
+Multi-step queries run the whole workflow on the Lightdash server:
 
-- **Keep queries on your semantic layer.** Agents pull governed metrics from explores first, then apply window functions, rankings, ratios, and cross-explore joins in DuckDB instead of writing raw warehouse SQL. Your dbt metric definitions, joins, and user attributes stay enforced on every source step.
-- **Keep the context window small.** Four explores might produce thousands of intermediate rows, while the joined and ranked answer is ten rows. Lightdash runs the intermediate steps server-side and returns only the final result to the assistant, avoiding row truncation and hand-computed model arithmetic.
-- **No local tools required.** Non-coding clients such as Claude Desktop, Slack, and the Lightdash app get DuckDB and Python execution over one connection, with no local Python environment, packages, or DuckDB binary to install.
-- **Better than wiring tools locally over MCP.** One call to [Lightdash MCP](/agents/lightdash-mcp) runs your semantic-layer queries and DuckDB or Python post-processing together on the server, instead of pulling raw tables into a local script or chat window.
+- **Keep queries on your semantic layer.** Agents pull governed metrics from explores first, then apply window functions, rankings, ratios, and cross-explore joins in DuckDB instead of writing raw warehouse SQL. Your dbt metric definitions, joins, and user attributes apply to every source step.
+- **Keep the context window small.** Four explores might produce thousands of intermediate rows while the joined and ranked answer is ten rows. Lightdash runs the intermediate steps on the server and returns only the final result. The model never truncates intermediate rows or does the arithmetic by hand.
+- **No local tools to install.** Non-coding clients such as Claude Desktop, Slack, and the Lightdash app get DuckDB and Python execution over one connection, with no local Python environment, packages, or DuckDB binary to set up.
+- **One server-side call over MCP.** One request to [Lightdash MCP](/agents/lightdash-mcp) runs your semantic-layer queries and DuckDB or Python post-processing together on the server, instead of pulling raw tables into a local script or chat window.
 
 ## Run multi-step queries over Lightdash MCP
 
-Connect any MCP client — such as Claude Desktop or Cursor — to [Lightdash MCP](/agents/lightdash-mcp) and ask cross-explore or analytical questions in plain language. Your assistant plans the steps, sends them to Lightdash in a single request, and receives only the final result table instead of every intermediate query's rows.
+Connect an MCP client, such as Claude Desktop or Cursor, to [Lightdash MCP](/agents/lightdash-mcp) and ask cross-explore or analytical questions in plain language. Your MCP client plans the steps, sends them to Lightdash in a single request, and receives only the final result table instead of every intermediate query's rows.
 
 For full tool arguments and schema details, see [Query pipelines in Lightdash MCP](/agents/lightdash-mcp#query-pipelines).
 
@@ -105,9 +105,9 @@ For full tool arguments and schema details, see [Query pipelines in Lightdash MC
 
 ## Run Python inside Lightdash
 
-When a question calls for forecasts, trend lines, regressions, or statistical calculations that SQL expresses poorly, Lightdash runs Python directly in an ephemeral, isolated sandbox created per run and destroyed afterward.
+For forecasts, trend lines, regressions, or statistical calculations that SQL expresses poorly, Lightdash runs Python in an isolated sandbox created for each run and destroyed afterward.
 
-The sandbox has no network access, no warehouse credentials, and no runtime package installs — it only sees the upstream query results it transforms. Preinstalled libraries:
+The sandbox has no network access, no warehouse credentials, and no runtime package installs. It receives only the upstream query results it transforms. Preinstalled libraries:
 
 - `pandas`
 - `numpy`
@@ -131,16 +131,16 @@ The sandbox has no network access, no warehouse credentials, and no runtime pack
 
 ## Inspect lineage in AI agents
 
-When a [Lightdash AI agent](/agents/use-ai-agents) answers with a multi-step query, the result panel opens with a **Chart** / **Lineage** toggle in its top-right corner.
+When a [Lightdash AI agent](/agents/use-ai-agents) answers with a multi-step query, the result panel opens with a **Chart** and **Lineage** toggle in its top-right corner.
 
 Switch to **Lineage** to audit every step:
 
-- **Dependency graph.** Each node shows its title, kind, and row count, with **Final result** marking the output. Select any node in the graph to jump to its detail card.
+- **Dependency graph.** Each node shows its title, kind, and row count, and **Final result** marks the output. Select any node in the graph to jump to its detail card.
 - **Step cards.** Semantic-layer cards show the explore, selected dimensions, metrics, filters, and a toggle between the metric query and compiled SQL, plus **Explore from here** to open that source in Explore. DuckDB and Python cards show their SQL or code, execution time, and upstream references.
 - **Intermediate rows.** Expand the row-count bar on any step to inspect the exact table that step produced.
 - **Add to chat.** Pin any intermediate step to the message input to ask follow-up questions over it without rebuilding earlier steps.
 
-Opening a multi-step result runs its steps with the viewer's permissions, so viewers only see data they can access. In the **Quick actions** (`···`) menu, **Download results** exports the final table as CSV and **Export image** downloads chart results as an image (requires `manage:ExportCsv`, included in Viewer roles and above).
+Opening a multi-step result runs its steps with the viewer's permissions, so viewers only see data they can access. In the **Quick actions** (`···`) menu, **Download results** exports the final table as CSV and **Export image** downloads chart results as an image. Both actions require `manage:ExportCsv`, which Viewer roles and above include.
 
 ## How multi-step queries run
 
@@ -148,12 +148,12 @@ Every multi-step query runs in two layers on the Lightdash server:
 
 | Layer | What it runs | Where it runs |
 | --- | --- | --- |
-| **Sources** | Governed semantic-layer explores, [live sources](/integrations/live-sources), [attached CSVs](/agents/use-ai-agents#attach-a-file), [external sources](/explore/external-sources), or warehouse SQL when allowed | Your warehouse (through the semantic layer) or Lightdash |
-| **Transformations** | **DuckDB** (joins, unions, window functions, rankings, re-aggregation) and **Python** (statistics, trend lines, forecasts) over source results | Isolated DuckDB sessions and ephemeral Python sandboxes inside Lightdash |
+| **Sources** | Governed semantic-layer explores, [live sources](/integrations/live-sources), [attached CSVs](/agents/use-ai-agents#attach-a-file), [external sources](/explore/external-sources), or warehouse SQL when allowed | Your warehouse through the semantic layer, or inside Lightdash |
+| **Transformations** | DuckDB for joins, unions, window functions, rankings, and re-aggregation; Python for statistics, trend lines, and forecasts | Isolated DuckDB sessions and ephemeral Python sandboxes inside Lightdash |
 
-1. **Sources run first.** Semantic-layer queries compile through your semantic layer and run against your warehouse (or match a [pre-aggregate](/semantic-layer/pre-aggregates) or [results cache](/semantic-layer/caching) entry). Warehouse SQL runs only when allowed and needed.
-2. **DuckDB and Python transform the results inside Lightdash.** Each transformation reads only the results of its upstream steps — never connecting directly to your warehouse. Same-grain explore joins preserve governed field labels and formatting and apply the same fan-out protection as [Merge queries](/explore/merge-queries#how-the-join-stays-honest).
-3. **Only the final result returns to the assistant.** Intermediate rows stay on the server, keeping the AI client's context window compact.
+1. **Sources run first.** Semantic-layer queries compile through your semantic layer and run against your warehouse, or match a [pre-aggregate](/semantic-layer/pre-aggregates) or [results cache](/semantic-layer/caching) entry. Warehouse SQL runs only when allowed and needed.
+2. **DuckDB and Python transform the results inside Lightdash.** Each transformation reads only the results of its upstream steps and never connects to your warehouse. Same-grain explore joins preserve governed field labels and formatting, and apply the same fan-out protection as [Merge queries](/explore/merge-queries#how-the-join-stays-honest).
+3. **Only the final result returns to the client.** Intermediate rows stay on the server.
 
 ## Save as a chart
 
@@ -165,10 +165,10 @@ Every multi-step query runs in two layers on the Lightdash server:
   Saving multi-step queries as charts is gated by the `composer-charts` feature flag, which is off by default. [Contact Lightdash support](mailto:support@lightdash.com) to enable it on Lightdash Cloud, or add `composer-charts` to `LIGHTDASH_ENABLE_FEATURE_FLAGS` on a self-hosted instance.
 </Info>
 
-A multi-step query created in an AI agent or over Lightdash MCP can be saved as a chart in a space or directly onto a dashboard, so teammates can open, refresh, and share it without going back to chat.
+Save a multi-step query from an AI agent or Lightdash MCP to a space or onto a dashboard. Teammates can then open, refresh, and share it without returning to the chat.
 
-- **Save and edit through AI agents or MCP:** Open **Quick actions** (`···`) → **Save** in an AI agent thread, or ask an AI agent or MCP client to save or update the chart in a space or dashboard.
-- **Works with the rest of Lightdash:** Saved multi-step charts support [content-as-code](/workflow/content-as-code), project [promotion](/explore/promote-content), spaces, dashboards, dashboard filters, parameters, date zoom, and dashboard scheduled deliveries and exports.
+- **Save and edit through AI agents or MCP.** Open **Quick actions** (`···`) and choose **Save** in an AI agent thread, or ask an AI agent or MCP client to save or update the chart in a space or dashboard.
+- **Works with the rest of Lightdash.** Multi-step charts support [content-as-code](/workflow/content-as-code), project [promotion](/explore/promote-content), spaces, dashboards, dashboard filters, parameters, date zoom, and dashboard scheduled deliveries and exports.
 
 <Frame caption="Open Quick actions in the result panel to export the chart or save the multi-step query to a space or dashboard">
   <img
@@ -183,24 +183,24 @@ A multi-step query created in an AI agent or over Lightdash MCP can be saved as 
   />
 </Frame>
 
-A multi-step chart saved to a space opens on its own page with a **Chart** card, a collapsible **Lineage** card, and a **Parameters** card when any source step references project or model parameters. From the header you can refresh the query, export CSV or image data, add the chart to a dashboard, rename, move, or delete it, or click **Ask AI** to iterate on it in chat.
+A multi-step chart saved to a space opens on its own page with a **Chart** card, a collapsible **Lineage** card, and a **Parameters** card when any source step references project or model parameters. From the header you can refresh the query, export CSV or image data, add the chart to a dashboard, rename, move, or delete it, or click **Ask AI** to edit it in chat.
 
-<Frame caption="A saved multi-step query chart page showing the rendered chart above its full Lineage graph and step details">
+<Frame caption="A saved multi-step chart page showing the rendered chart above its full Lineage graph and step details">
   <img
     className="block dark:hidden"
     src="/images/agents/multi-step-queries/saved-chart-page.png"
-    alt="Saved multi-step query chart page showing the line chart at top and the expanded Lineage card with the four-step graph and source explore cards below"
+    alt="Saved multi-step chart page showing the line chart at top and the expanded Lineage card with the four-step graph and source explore cards below"
   />
   <img
     className="hidden dark:block"
     src="/images/agents/multi-step-queries/saved-chart-page-dark.png"
-    alt="Saved multi-step query chart page showing the line chart at top and the expanded Lineage card with the four-step graph and source explore cards below"
+    alt="Saved multi-step chart page showing the line chart at top and the expanded Lineage card with the four-step graph and source explore cards below"
   />
 </Frame>
 
 ### Permissions for saving charts
 
-Viewing a saved multi-step chart or dashboard tile uses the same space and dashboard view permissions as any other chart. Saving or editing one requires `manage:ComposerChart` (included in Editor, Developer, and Admin roles) plus the scope for any step type in the query:
+Viewing a multi-step chart or dashboard tile uses the same space and dashboard view permissions as any other chart. Saving or editing one requires `manage:ComposerChart`, which Editor, Developer, and Admin roles include, plus the scope for any step type in the query:
 
 | Query includes | Additional scope required | System roles that include it |
 | --- | --- | --- |
@@ -214,10 +214,10 @@ Viewing a saved multi-step chart or dashboard tile uses the same space and dashb
 
 | Area | Today |
 | --- | --- |
-| Steps and rows | Up to 25 steps per request and 500 rows per step by default (up to 5,000 rows per step). Downstream DuckDB and Python steps only see the rows upstream steps returned, so source queries aggregate before hitting the limit. |
-| DuckDB and Python resources | DuckDB runs with 512 MB memory and 2 threads per query by default (configurable on self-hosted instances via `PRE_AGGREGATE_DUCKDB_QUERY_MEMORY_LIMIT`). Python steps have a 5-minute timeout, 64 MB max output, fixed preinstalled libraries, and no network access or runtime package installs. |
-| Editing saved charts | Saved multi-step charts have no manual visual query editor; update them through **Ask AI**, Lightdash MCP, or [content-as-code](/workflow/content-as-code). |
-| Content validation and Autopilot | [Content validation](/workflow/validating-your-content) and [Autopilot](/agents/autopilot) don't check or repair saved multi-step charts yet. |
-| Embedded dashboards | Embedded dashboards render a placeholder for saved multi-step chart tiles, and require `@lightdash/sdk` 3.245.0 or newer when a dashboard contains one. |
-| Deliveries and alerts | Dashboard scheduled deliveries and exports include saved multi-step chart tiles, but standalone chart deliveries and [alerts](/explore/create-alerts) aren't supported on saved multi-step charts yet. |
+| Steps and rows | Each request supports up to 25 steps and 500 rows per step by default, or up to 5,000 rows per step when requested. Downstream DuckDB and Python steps only see the rows upstream steps returned, so source queries aggregate before hitting the limit. |
+| DuckDB and Python resources | DuckDB runs with 512 MB memory and 2 threads per query by default; self-hosted instances can adjust this with `PRE_AGGREGATE_DUCKDB_QUERY_MEMORY_LIMIT`. Python steps have a 5-minute timeout, a 64 MB maximum output size, fixed preinstalled libraries, and no network access or runtime package installs. |
+| Editing saved charts | Multi-step charts have no manual visual query editor. Update them through **Ask AI**, Lightdash MCP, or [content-as-code](/workflow/content-as-code). |
+| Content validation and Autopilot | [Content validation](/workflow/validating-your-content) and [Autopilot](/agents/autopilot) don't check or repair multi-step charts yet. |
+| Embedded dashboards | Embedded dashboards show a placeholder for multi-step chart tiles, and require `@lightdash/sdk` 3.245.0 or newer when a dashboard contains one. |
+| Deliveries and alerts | Dashboard scheduled deliveries and exports include multi-step chart tiles. Multi-step charts don't support standalone chart deliveries or [alerts](/explore/create-alerts) yet. |
 | Attached CSVs and live sources | Multi-step queries that read an attached CSV can't be saved as charts. Each live source step is bounded by its integration's per-query row limit. |
