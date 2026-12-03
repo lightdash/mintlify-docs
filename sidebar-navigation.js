@@ -118,6 +118,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Restricted data","href":"/agents/agent-access-to-restricted-data","parents":["Agents","Set up agents"]},
 {"title":"Thread retention","href":"/agents/thread-retention","parents":["Agents","Set up agents"]},
 {"title":"Using AI agents","href":"/agents/use-ai-agents","parents":["Agents","Work with agents"]},
+{"title":"Multi-step queries","href":"/agents/multi-step-queries","parents":["Agents","Work with agents"]},
 {"title":"Deep research","href":"/agents/deep-research","parents":["Agents","Work with agents"]},
 {"title":"Content editing","href":"/agents/enable-content-tools","parents":["Agents","Work with agents"]},
 {"title":"Effective analytics","href":"/agents/effective-analytics-with-agents","parents":["Agents","Improve answers"]},
