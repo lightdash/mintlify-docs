@@ -13,7 +13,13 @@ import { FeatureBadge } from '/snippets/feature-badge.jsx';
 
 A multi-step query runs a pipeline of queries and transformations on the Lightdash server and returns only the final result. An AI assistant or [Lightdash MCP](/agents/lightdash-mcp) client pulls governed metrics from one or more explores, then joins, ranks, aggregates, or runs Python over those results in one call — without filling its context window with raw rows or installing DuckDB or Python locally.
 
-Use multi-step queries when a question goes beyond a single explore: combining explores that have no dbt join between them, joining a warehouse explore with a [live source](/integrations/live-sources) or an [attached CSV](/agents/use-ai-agents#attach-a-file), computing window functions or aggregates of aggregates, or fitting a forecast or statistical model in Python.
+Use multi-step queries when a question goes beyond what a single explore query can express — even when your explores are already joined and you don't have SQL Runner access:
+
+- **Combining separate data sources:** joining explores that have no dbt join between them, or joining a warehouse explore with a [live source](/integrations/live-sources) or an [attached CSV](/agents/use-ai-agents#attach-a-file).
+- **Reshaping or re-aggregating governed results:** questions such as *"how many orders were above that customer's own average, by status?"* (which compares each order to its customer's average before regrouping by status), or a 7-day rolling average of daily signups that counts days with zero signups (building a date spine in DuckDB and joining the governed metric onto it so empty days aren't skipped).
+- **Statistics and modeling in Python:** fitting a trend line, forecast, regression, or anomaly score over governed query results.
+
+In each case, the source steps stay governed semantic-layer queries, and DuckDB or Python performs only the final join, reshape, or calculation on the Lightdash server.
 
 <Frame caption="Two semantic-layer explores feeding a DuckDB join and a Python linear trend step in a single multi-step query">
   <img
@@ -32,8 +38,8 @@ Use multi-step queries when a question goes beyond a single explore: combining e
 
 Multi-step queries are on by default on Lightdash Cloud. On a self-hosted instance, enable the `compose-sql-runner` feature flag and configure results storage (and a Python sandbox for Python steps); see [Post-processing with DuckDB and Python](/self-host/enterprise-features/ai-agents#post-processing-with-duckdb-and-python).
 
-- **Lightdash AI agents:** Turn multi-step queries on or off per agent with the **Composer queries** switch in the agent's settings (on by default once the feature is enabled). The agent needs [data access](/agents/data-access) that lets it read result rows.
-- **Lightdash MCP:** Clients list the `query` tool (titled **Run composer queries** in Claude) when your role can explore the project (`manage:Explore`, included in Interactive Viewer, Editor, Developer, and Admin roles). If you [pin an agent](/agents/lightdash-mcp#pin-an-agent-with-the-x-lightdash-agent-header), that agent must also have **Composer queries** turned on.
+- **Lightdash AI agents:** Turn multi-step queries on or off per agent in the [agent's settings](/agents/set-up-agents#composer-queries-optional) (on by default once the feature is enabled). The agent needs [data access](/agents/data-access) that lets it read result rows.
+- **Lightdash MCP:** Clients list the `query` tool when your role can explore the project (`manage:Explore`, included in Interactive Viewer, Editor, Developer, and Admin roles). If you [pin an agent](/agents/lightdash-mcp#pin-an-agent-with-the-x-lightdash-agent-header), that agent must also have multi-step queries turned on.
 - **Warehouse SQL steps:** Adding a raw warehouse SQL step (`sql`) requires `manage:SqlRunner` (Developer and Admin roles by default). In Lightdash AI agents, warehouse SQL steps also require [SQL mode](/agents/use-ai-agents#sql-mode) and query approval. DuckDB, merge, and Python steps don't require SQL Runner access or approval.
 
 ## Why run transformations in Lightdash
