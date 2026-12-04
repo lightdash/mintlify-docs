@@ -150,7 +150,8 @@ type DashboardProps = {
     isEditMode: boolean,
   ) => void;                        // Callback when the embed enters or leaves edit mode
   chartSaveDestinations?: ('dashboard' | 'space')[]; // Where "New chart" and "Save as new chart" save (default: ['dashboard'])
-  refreshKey?: number;              // Change the value to reload the saved dashboard in place
+  refreshKey?: number;              // Change the value to re-run every tile query in place, like the Refresh button
+  definitionRefreshKey?: number;    // Change the value to reload the saved dashboard and charts in place
   onExplore?: (options: {
     chart: SavedChart
   }) => void;                       // Handle "Explore from here" in your app instead of the embed
@@ -285,29 +286,36 @@ When the token sets `canExplore: true`, edit mode offers **New chart** in the ad
 
 If the dashboard isn't in one of the token's write spaces, Lightdash saves new charts to the first write space whatever this prop says. Iframe embeds have no equivalent setting and always save to the dashboard.
 
-#### Reload the saved dashboard
+#### Refresh the dashboard in place
 
-Change `refreshKey` to reload the dashboard after its saved version changes outside the component, for example when [an AI agent edits it](#refresh-a-dashboard-after-the-agent-saves-it). The dashboard reloads in place: Lightdash fetches the saved dashboard, its saved charts and its SQL charts again, and the viewer keeps their filters, parameters and active tab.
+Change `refreshKey` to refresh the dashboard the way the **Refresh** button does in Lightdash, for example on a timer for a dashboard left on a wall display. Lightdash fetches the saved dashboard, its saved charts and its SQL charts again, and re-runs every tile query against your warehouse, skipping the [results cache](/semantic-layer/caching#chart-and-dashboard-results-caching). Unlike remounting the component, the viewer keeps their filters, parameters, active tab and date zoom.
 
 ```tsx
 const [refreshKey, setRefreshKey] = useState(0);
+
+useEffect(() => {
+  const interval = setInterval(
+    () => setRefreshKey((current) => current + 1),
+    5 * 60 * 1000,
+  );
+  return () => clearInterval(interval);
+}, []);
 
 <Lightdash.Dashboard
   instanceUrl="https://app.lightdash.cloud"
   token={token}
   refreshKey={refreshKey}
 />
-
-// When the saved dashboard changes:
-setRefreshKey((current) => current + 1);
 ```
 
-After a reload:
+Change `definitionRefreshKey` instead when only the saved dashboard changed outside the component, for example when [an AI agent edits it](#refresh-a-dashboard-after-the-agent-saves-it). Lightdash fetches the saved dashboard and its charts again, but only tiles whose chart changed re-run their query; the rest keep their results. If you change both keys at once, the dashboard runs one full refresh.
+
+After either refresh:
 
 - Filters and parameter values the viewer changed stay as the viewer set them. Saved filters the viewer didn't change, and parameters the viewer didn't set, take their new saved values.
-- If the viewer is in edit mode, the reload waits until they leave it.
+- If the viewer is in edit mode, the refresh waits until they leave it.
 
-`Lightdash.DashboardBuilder` doesn't accept `refreshKey`.
+`Lightdash.DashboardBuilder` doesn't accept `refreshKey` or `definitionRefreshKey`.
 
 <a id="lightdashdashboardbuilder" />
 
@@ -1297,21 +1305,21 @@ The SDK exports the `DashboardContentState`, `ChartContentState`, `ExploreConten
 
 ### Refresh a dashboard after the agent saves it
 
-An embedded `Lightdash.Dashboard` doesn't reload when the agent next to it edits the dashboard. Listen for `dashboardSaved` on the agent and change the dashboard's [`refreshKey`](#reload-the-saved-dashboard):
+An embedded `Lightdash.Dashboard` doesn't reload when the agent next to it edits the dashboard. Listen for `dashboardSaved` on the agent and change the dashboard's [`definitionRefreshKey`](#refresh-the-dashboard-in-place):
 
 ```tsx
 import Lightdash, { type LightdashEvent } from '@lightdash/sdk';
 import { useState } from 'react';
 
 function DashboardWithAgent({ dashboardUuid, dashboardToken, agentToken }) {
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [definitionRefreshKey, setDefinitionRefreshKey] = useState(0);
 
   return (
     <>
       <Lightdash.Dashboard
         instanceUrl="https://app.lightdash.cloud"
         token={dashboardToken}
-        refreshKey={refreshKey}
+        definitionRefreshKey={definitionRefreshKey}
       />
       <Lightdash.AiAgent
         instanceUrl="https://app.lightdash.cloud"
@@ -1323,7 +1331,7 @@ function DashboardWithAgent({ dashboardUuid, dashboardToken, agentToken }) {
             event.type === 'dashboardSaved' &&
             event.payload.dashboardUuid === dashboardUuid
           ) {
-            setRefreshKey((current) => current + 1);
+            setDefinitionRefreshKey((current) => current + 1);
           }
         }}
       />
