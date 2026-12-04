@@ -214,6 +214,7 @@ Lightdash officially supports the following parameter types:
 - **String** (default): Text values
 - **Number**: Numeric values (integers and decimals)
 - **Date**: Date values (date selector is shown in the UI)
+- **Date range**: A period, such as the past 14 days or a custom start and end, read in SQL as two dates (see [Date range parameters](#date-range-parameters))
 
 #### Type conversion workarounds
 
@@ -253,9 +254,9 @@ Each parameter is a key-value pair: the key is the parameter name (alphanumeric 
 | :----------------------- | :------- | :------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
 | `label`                  | Yes      | string                                                   | A user-friendly label for the parameter as it will be displayed in the UI.                                         |
 | `description`            | No       | string                                                   | A description of the parameter.                                                                                    |
-| `type`                   | No       | `"string"`, `"number"`, or `"date"`                      | The type of the parameter. Defaults to `"string"` if not specified.                                                |
+| `type`                   | No       | `"string"`, `"number"`, `"date"`, or `"date_range"`      | The type of the parameter. Defaults to `"string"` if not specified.                                                |
 | `options`                | No       | Array of strings, numbers, or `{ label, value }` objects | A list of possible values for the parameter.                                                                       |
-| `default`                | No       | string, number, or array of strings/numbers              | The default value(s) for the parameter. When using labeled options, the default must match a `value`, not a `label`. For `type: date`, `today` resolves to the current date at query time (see [Dynamic date defaults](#dynamic-date-defaults)). |
+| `default`                | No       | string, number, or array of strings/numbers              | The default value(s) for the parameter. When using labeled options, the default must match a `value`, not a `label`. For `type: date`, `today` resolves to the current date at query time (see [Dynamic date defaults](#dynamic-date-defaults)). For `type: date_range`, a period such as `inThePast 14 days` (see [Date range parameters](#date-range-parameters)). |
 | `multiple`               | No       | boolean                                                  | Whether the parameter input will be a multi-select. On a `type: "date"` parameter, the multi-select replaces the date picker. |
 | `allow_custom_values`    | No       | boolean                                                  | Whether users can input custom values beyond predefined options.                                                  |
 | `options_from_dimension` | No       | Object                                                   | Get parameter options from a dimension in a model. Requires `model` and `dimension` arguments (see below).        |
@@ -300,6 +301,52 @@ parameters:
 </Note>
 
 Other dynamic defaults, such as expressions or references to other parameters, are not supported yet. Follow [this issue](https://github.com/lightdash/lightdash/issues/25809) for progress.
+
+#### Date range parameters
+
+A `type: date_range` parameter lets viewers pick one period. The input is the same as a date filter's: in the last or in the next N days, weeks, months, quarters or years (optionally completed periods only), in the current week, month, quarter or year, or between two dates. It works on project-level and model-level parameters. It takes no `options`: on a project-level parameter they fail validation, and on a model-level one the model fails to compile.
+
+Write the `default` as a period: `inThePast 14 days`, `inTheNext 2 completed weeks`, `inTheCurrent quarter`, or `between 2026-01-01 and 2026-03-31` (dates in years 1900 to 2999). Singular units work too, as in `inThePast 1 day`. A default Lightdash can't read, or one longer than 100 years, is reported when the project compiles, and the parameter then has no default.
+
+```yaml
+parameters:
+  period:
+    label: "Period"
+    type: "date_range"
+    default: inThePast 14 days
+```
+
+Reference the two ends of the period as `.start` and `.end`:
+
+```sql
+${ld.parameters.period.start}
+${ld.parameters.period.end}
+```
+
+For a model-level parameter, include the model: `${ld.parameters.orders.period.start}`.
+
+- **Both ends are included.** `.start` and `.end` are dates (`YYYY-MM-DD`, cast to `DATE`), and the period covers the first and the last day. For a `timestamp` column, filter with `< end + 1 day` instead of `<= end`, or the last day is cut off at midnight.
+- **Relative periods stay relative.** "In the past 14 days" is worked out each time a query runs, in the [project timezone](/workspace-admin/set-project-timezone). When the project has none, the instance's default query timezone applies, then UTC. Dashboards and scheduled deliveries always read the current period, whatever a viewer's own timezone. Weeks start on the same day as in date filters.
+- **Use an end.** Referencing `${ld.parameters.period}` on its own is an error. A range parameter named `period` also can't sit next to a model called `period` with a parameter named `start` or `end`, because `period.start` would mean both; Lightdash reports the clash when it compiles.
+- **Format expressions can read an end.** A [conditional format](/explore/formatting-your-fields#conditional-formatting-with-ternary-expressions) compares `ld.parameters.period.start` or `ld.parameters.period.end` with a `YYYY-MM-DD` date, for example `ld.parameters.period.start=="2026-01-01"`. The ends are the dates of the query that ran, so the format matches the results shown. Formatted values from the results API and in custom chart types skip formats that read an end, and show the plain value.
+- **Links keep the period, not its dates.** A shared link, a saved chart or "Explore from here" carries "in the past 14 days", which is worked out again when it opens.
+- **There is no built-in comparison period.** Calculate it with date arithmetic in your SQL (see [Compare with the same period last year](#compare-with-the-same-period-last-year)).
+
+Where the API, a signed embed token or a scheduled delivery sets parameter values, a date range takes an object instead of a string, with an `operator`, its `values` and `settings`:
+
+```json
+{
+  "period": {
+    "operator": "inThePast",
+    "values": [14],
+    "settings": { "unitOfTime": "days", "completed": false }
+  }
+}
+```
+
+- `inThePast` and `inTheNext`: `values` is the count, and `settings` takes `unitOfTime` (`days`, `weeks`, `months`, `quarters` or `years`) and `completed`.
+- `inTheCurrent`: `values` is `[1]`, and `settings` takes only `unitOfTime` (`weeks`, `months`, `quarters` or `years`).
+- `inBetween`: `values` is the start and end dates as `YYYY-MM-DD`, in years 1900 to 2999, and `settings` is `null`.
 
 ## Examples of using parameters
 
@@ -605,6 +652,117 @@ joins:
 </CodeGroup>
 
 In this example, the join uses a model-level parameter `customer_status` defined in the `customers` model. This allows you to dynamically filter the joined data based on parameters specific to the joined table.
+
+### With date range parameters
+
+#### Limit a partitioned table and its join to one period
+
+Put the period in the base table's `sql_filter`, and in the `sql_on` of a joined table, so the warehouse prunes partitions on both. A joined table often needs a different end: here payments can land up to 30 days after an order, so the join reads 30 days past the period's end.
+
+<CodeGroup>
+```yaml dbt v1.10+
+models:
+  - name: orders
+    config:
+      meta:
+        sql_filter: |
+          ${TABLE}.order_date >= ${ld.parameters.period.start}
+          AND ${TABLE}.order_date <= ${ld.parameters.period.end}
+        joins:
+          - join: payments
+            sql_on: |
+              ${orders.order_id} = ${payments.order_id}
+              AND ${payments.paid_date} >= ${ld.parameters.period.start}
+              AND ${payments.paid_date} <= ${ld.parameters.period.end} + INTERVAL '30 days'
+```
+
+```yaml dbt v1.9 and earlier
+models:
+  - name: orders
+    meta:
+      sql_filter: |
+        ${TABLE}.order_date >= ${ld.parameters.period.start}
+        AND ${TABLE}.order_date <= ${ld.parameters.period.end}
+      joins:
+        - join: payments
+          sql_on: |
+            ${orders.order_id} = ${payments.order_id}
+            AND ${payments.paid_date} >= ${ld.parameters.period.start}
+            AND ${payments.paid_date} <= ${ld.parameters.period.end} + INTERVAL '30 days'
+```
+
+```yaml Lightdash YAML
+type: model
+name: orders
+
+sql_filter: |
+  ${TABLE}.order_date >= ${ld.parameters.period.start}
+  AND ${TABLE}.order_date <= ${ld.parameters.period.end}
+
+joins:
+  - join: payments
+    sql_on: |
+      ${orders.order_id} = ${payments.order_id}
+      AND ${payments.paid_date} >= ${ld.parameters.period.start}
+      AND ${payments.paid_date} <= ${ld.parameters.period.end} + INTERVAL '30 days'
+```
+</CodeGroup>
+
+The date arithmetic is your warehouse's. `INTERVAL '30 days'` here is Postgres style, so adjust it for your warehouse, in the next example too.
+
+#### Compare with the same period last year
+
+A metric can read the same period shifted back a year:
+
+<CodeGroup>
+```yaml dbt v1.10+
+models:
+  - name: orders
+    config:
+      meta:
+        metrics:
+          revenue_last_year:
+            type: sum
+            sql: |
+              CASE
+                WHEN ${TABLE}.order_date >= ${ld.parameters.period.start} - INTERVAL '1 year'
+                 AND ${TABLE}.order_date <= ${ld.parameters.period.end} - INTERVAL '1 year'
+                THEN ${TABLE}.revenue
+              END
+```
+
+```yaml dbt v1.9 and earlier
+models:
+  - name: orders
+    meta:
+      metrics:
+        revenue_last_year:
+          type: sum
+          sql: |
+            CASE
+              WHEN ${TABLE}.order_date >= ${ld.parameters.period.start} - INTERVAL '1 year'
+               AND ${TABLE}.order_date <= ${ld.parameters.period.end} - INTERVAL '1 year'
+              THEN ${TABLE}.revenue
+            END
+```
+
+```yaml Lightdash YAML
+type: model
+name: orders
+
+metrics:
+  revenue_last_year:
+    type: sum
+    sql: |
+      CASE
+        WHEN ${TABLE}.order_date >= ${ld.parameters.period.start} - INTERVAL '1 year'
+         AND ${TABLE}.order_date <= ${ld.parameters.period.end} - INTERVAL '1 year'
+        THEN ${TABLE}.revenue
+      END
+```
+</CodeGroup>
+
+For this to return anything, the table can't also be limited to the period in its `sql_filter`. Filter on the widest range you need, for example from `period.start - INTERVAL '1 year'`.
 
 ### In `sql_from` for dynamic tables or schemas
 

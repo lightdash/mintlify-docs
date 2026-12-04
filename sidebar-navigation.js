@@ -696,6 +696,8 @@ window.lightdashSidebarNavigation = [
 {"title":"Dismiss validation error","href":"/api-reference/projects/dismiss-validation-error","parents":["Reference","Projects"]},
 {"title":"Validate specific chart","href":"/api-reference/projects/validate-specific-chart","parents":["Reference","Projects"]},
 {"title":"Validate specific dashboard","href":"/api-reference/projects/validate-specific-dashboard","parents":["Reference","Projects"]},
+{"title":"Get my notification preferences","href":"/api-reference/my-account/get-my-notification-preferences","parents":["Reference","My Account"]},
+{"title":"Update my notification preference","href":"/api-reference/my-account/update-my-notification-preference","parents":["Reference","My Account"]},
 {"title":"Get authenticated user","href":"/api-reference/my-account/get-authenticated-user","parents":["Reference","My Account"]},
 {"title":"Register user","href":"/api-reference/my-account/register-user","parents":["Reference","My Account"]},
 {"title":"Create email one-time passcode","href":"/api-reference/my-account/create-email-one-time-passcode","parents":["Reference","My Account"]},
