@@ -56,7 +56,7 @@ This means that if you are using docker locally, make sure the headless browser 
 
 ## Protect the headless browser with a token
 
-By default, Browserless accepts any connection that can reach its port. We recommend setting an access token so that only Lightdash can use it. Lightdash versions after `3.550.1` support this.
+Lightdash only renders images and PDFs when the headless browser is protected by an access token. Without `HEADLESS_BROWSER_TOKEN`, every image and PDF export and image delivery fails with `503 Image and PDF exports are temporarily unavailable`, and Slack link previews show no image. CSV and XLSX deliveries are not affected.
 
 Set the same value in two places:
 
@@ -66,6 +66,8 @@ Set the same value in two places:
 | Lightdash backend and scheduler | `HEADLESS_BROWSER_TOKEN` |
 
 Generate a long random value, for example with `openssl rand -hex 32`, and store it like your other secrets.
+
+### Docker Compose
 
 ```yaml
 # docker-compose.yml
@@ -81,11 +83,35 @@ services:
       - TOKEN=${HEADLESS_BROWSER_TOKEN}
 ```
 
-<Warning>
-  Upgrade Lightdash first, then set both variables in the same deployment. If the browser has a `TOKEN` and Lightdash does not send the matching `HEADLESS_BROWSER_TOKEN`, every image and PDF export fails with `401 Unauthorized`.
-</Warning>
+Then set `HEADLESS_BROWSER_TOKEN` in your `.env` file.
 
-On Kubernetes with the official Helm chart, don't set `TOKEN` yet. Browserless also requires the token on its `/pressure` health endpoint, and the chart's readiness probe calls that endpoint without one, so the headless browser pod would never become ready.
+### Kubernetes (Helm)
+
+Use Helm chart `2.16.2262` or later. Older charts check the browser's readiness with `GET /pressure`, which answers `401` once a token is set, so the browser pod never becomes ready. Newer charts use a TCP check.
+
+Create a Secret with a `TOKEN` key, then give it to the browser as `TOKEN` and to Lightdash as `HEADLESS_BROWSER_TOKEN`:
+
+```bash
+kubectl create secret generic headless-browser --from-literal=TOKEN="$(openssl rand -hex 32)"
+```
+
+```yaml
+# values.yaml
+browserless-chrome:
+  envFrom:
+    - secretRef:
+        name: headless-browser
+extraEnv:
+  - name: HEADLESS_BROWSER_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: headless-browser
+        key: TOKEN
+```
+
+<Warning>
+  Set both sides in the same deployment. If the browser has a `TOKEN` and Lightdash does not send the matching `HEADLESS_BROWSER_TOKEN`, exports fail with `401 Unauthorized`. If Lightdash has no token, exports fail with `503`.
+</Warning>
 
 The token does not replace network controls. Keep the headless browser port off the public internet, and only let the Lightdash backend and scheduler connect to it.
 
