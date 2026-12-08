@@ -54,6 +54,43 @@ This SITE\_URL variable (eg: [https://eu1.lightdash.cloud](https://eu1.lightdash
 
 This means that if you are using docker locally, make sure the headless browser pod can reach the lightdash pod. Or follow the [docker documentation](https://docs.docker.com/compose/compose-file/compose-file-v3/#network_mode) to enable `network:host`
 
+## Protect the headless browser with a token
+
+By default, Browserless accepts any connection that can reach its port. We recommend setting an access token so that only Lightdash can use it. Lightdash versions after `3.550.1` support this.
+
+Set the same value in two places:
+
+| Where | Variable |
+|-------|----------|
+| Headless browser container (`ghcr.io/browserless/chromium`) | `TOKEN` |
+| Lightdash backend and scheduler | `HEADLESS_BROWSER_TOKEN` |
+
+Generate a long random value, for example with `openssl rand -hex 32`, and store it like your other secrets.
+
+```yaml
+# docker-compose.yml
+services:
+  lightdash:
+    environment:
+      - HEADLESS_BROWSER_HOST=headless-browser
+      - HEADLESS_BROWSER_PORT=3000
+      - HEADLESS_BROWSER_TOKEN=${HEADLESS_BROWSER_TOKEN}
+  headless-browser:
+    image: ghcr.io/browserless/chromium:v2.49.0
+    environment:
+      - TOKEN=${HEADLESS_BROWSER_TOKEN}
+```
+
+<Warning>
+  Upgrade Lightdash first, then set both variables in the same deployment. If the browser has a `TOKEN` and Lightdash does not send the matching `HEADLESS_BROWSER_TOKEN`, every image and PDF export fails with `401 Unauthorized`.
+</Warning>
+
+<Note>
+  On Kubernetes with the official Helm chart, don't set `TOKEN` yet. Browserless also requires the token on its `/pressure` health endpoint, and the chart's readiness probe calls that endpoint without one, so the headless browser pod would never become ready.
+</Note>
+
+The token does not replace network controls. Keep the headless browser port off the public internet, and only let the Lightdash backend and scheduler connect to it.
+
 ## Timeouts and retries
 
 If you're exporting large dashboards via scheduled deliveries or Slack, you may need
