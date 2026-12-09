@@ -284,6 +284,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Write back content draft","href":"/api-reference/projects/write-back-content-draft","parents":["Reference","Projects"]},
 {"title":"Dismiss content draft","href":"/api-reference/projects/dismiss-content-draft","parents":["Reference","Projects"]},
 {"title":"Reopen content draft","href":"/api-reference/projects/reopen-content-draft","parents":["Reference","Projects"]},
+{"title":"Discard content draft","href":"/api-reference/projects/discard-content-draft","parents":["Reference","Projects"]},
 {"title":"Prune content-as-code snapshots","href":"/api-reference/projects/prune-content-as-code-snapshots","parents":["Reference","Projects"]},
 {"title":"Release content-as-code snapshot","href":"/api-reference/projects/release-content-as-code-snapshot","parents":["Reference","Projects"]},
 {"title":"List charts as code","href":"/api-reference/projects/list-charts-as-code","parents":["Reference","Projects"]},
