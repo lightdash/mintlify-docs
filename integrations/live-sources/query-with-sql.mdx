@@ -8,38 +8,49 @@ icon: "sql"
 In the [SQL Runner](/explore/sql-runner), `FROM live.<table>` reads a live source's table instead of your warehouse. AI agents in [SQL mode](/agents/use-ai-agents#sql-mode) and the [MCP server's **Run SQL** tool](/agents/lightdash-mcp#query-execution) can query it the same way.
 
 ```sql
-SELECT posthog_events_event, COUNT(*)
+SELECT event, COUNT(*)
 FROM live.posthog_events
-WHERE posthog_events_event = 'pageview'
-GROUP BY posthog_events_event
+WHERE event = 'pageview'
+GROUP BY event
 ```
 
 ## Tables and columns
 
-Each table is a live explore, named as it is in Explore, such as `live.posthog_events`, `live.salesforce_opportunities` or `live.hubspot_deals`. Its columns are the explore's field IDs, such as `posthog_events_event`, and rows come back under those names. The table's metrics can be selected as columns, and `COUNT(*)` reads as the table's **Count** metric.
+Every explore of a live source is a table, named as it is in Explore, such as `live.posthog_events`, `live.salesforce_opportunities` or `live.hubspot_deals`. The SQL Runner's sidebar lists the live tables and columns you can query, and the editor autocompletes them.
 
-These integrations have SQL tables:
-
-- PostHog and Salesforce
-- Airtable, Attio, GitHub, HubSpot, Pylon, Stripe and Supabase
-
-Query the other integrations from Explore.
+- **Columns.** Use a field's plain name, such as `event`. When several fields share a name, use the field ID, such as `posthog_events_event`.
+- **Metrics.** Select a table's metrics as columns. `COUNT(*)` reads the table's **Count** metric.
+- **Result names.** Columns, `AS` aliases and `*` come back under the names in your SQL. Any other expression comes back under its field ID.
+- **Parameters and user attributes.** These work as they do in warehouse SQL. Unset parameters take the project's defaults, and a parameter with no value is refused.
 
 ## What a query can do
 
-A query reads one live table, with plain columns, `WHERE` and `HAVING` filters, `GROUP BY`, `ORDER BY` and `LIMIT`. The smaller of the query's `LIMIT` and the SQL Runner's row limit applies.
+A query is one statement that reads one live table, once. It can't join the live table to warehouse tables or to another live table. To read a live table more than once, select it in a CTE and reuse that.
+
+What else the query can do depends on the integration. On every integration, a `SUM` over a total that doesn't add up across rows, such as a count of unique users, is refused.
+
+### Airtable, Attio, GitHub, HubSpot, PostHog, Pylon, Salesforce, Stripe and Supabase
+
+A query can use any `SELECT` SQL, including CTEs, subqueries, window functions, `CASE`, arithmetic, aggregates such as `SUM(amount)`, and renames. The tool answers what its API can, and Lightdash computes the rest over the rows it returns.
+
+These live tables can back saved SQL charts, pivoted SQL Runner charts and dashboard SQL tiles.
+
+### Amplitude, Google Ads, Google Analytics, Google Search Console, LinkedIn Ads, Meta Ads, Mixpanel, Sentry, Statsig and YouTube Analytics
+
+Each row of these tables is a total the tool reports, and `GROUP BY` sets the grain it reports at. A query is one `SELECT` of columns and metrics, with `WHERE`, `HAVING`, `GROUP BY`, `ORDER BY` and `LIMIT`.
+
+- Totals come from the table's metrics. `SUM` works only on metrics that add up across rows.
+- `COUNT(*)` isn't available.
+- Run these queries in the SQL Runner. They can't back saved SQL charts, pivoted charts or dashboard SQL tiles.
+
+## Rows and dates
+
+Each source caps the rows a query reads. A query with a `LIMIT` at or under the cap returns the smaller of its `LIMIT` and the SQL Runner's row limit. A query with no `LIMIT`, or a larger one, reads every row up to the cap, and the SQL Runner's row limit trims what's displayed. A query that needs more rows than the cap is refused, never sampled, and the message names the `WHERE` fields that narrow it.
+
+A query with no filter on the table's date dimension reads the source's default range, and the result says which dates it read. See [date ranges and rows](/integrations/live-sources#date-ranges-and-rows).
 
 ## Permissions
 
-Querying a live table needs the same access as querying its explore, and SQL Runner access. An AI agent with an [Agent data scope](/agents/data-access#scoping-raw-sql-to-specific-schemas) needs `live` in its allowed schemas.
+Querying a live table needs SQL Runner access (`manage:SqlRunner`) and access to the explore and fields the query reads. AI agents also follow the project's [Agent data scope](/agents/data-access#scoping-raw-sql-to-specific-schemas).
 
-## Limits
-
-| Limit | Value |
-| --- | --- |
-| Tables per query | One. Joins come from the model, not SQL |
-| Not supported | Subqueries, CTEs, window functions, expressions over columns, `AS` renames and selecting a column twice |
-| Totals | Only the table's metrics. To total another column, such as `SUM(amount)` on HubSpot, add a metric for it to the model |
-| Charts | Live tables can't back pivoted SQL Runner charts, saved SQL charts or dashboard SQL tiles |
-| Date range | A PostHog query without a date filter reads the source's default window |
-| Warehouse schemas | A table in a warehouse schema named `live` that isn't a live table still runs on your warehouse |
+A table in a warehouse schema named `live` that isn't a live table runs on your warehouse.

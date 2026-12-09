@@ -741,6 +741,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Get download activity log","href":"/api-reference/projects/get-download-activity-log","parents":["Reference","Projects"]},
 {"title":"Create SSH key pair","href":"/api-reference/ssh-keypairs/create-ssh-key-pair","parents":["Reference","SSH Keypairs"]},
 {"title":"List warehouse tables","href":"/api-reference/sql-runner/list-warehouse-tables","parents":["Reference","SQL runner"]},
+{"title":"List live tables","href":"/api-reference/sql-runner/list-live-tables","parents":["Reference","SQL runner"]},
 {"title":"Get table fields","href":"/api-reference/sql-runner/get-table-fields","parents":["Reference","SQL runner"]},
 {"title":"Run SQL query","href":"/api-reference/sql-runner/run-sql-query","parents":["Reference","SQL runner"]},
 {"title":"Run SQL pivot query","href":"/api-reference/sql-runner/run-sql-pivot-query","parents":["Reference","SQL runner"]},
