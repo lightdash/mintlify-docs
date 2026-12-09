@@ -728,3 +728,217 @@ sql_filter: ${TABLE}.fruit IN (${lightdash.attributes.fruit})
 </CodeGroup>
 
 In this example, the `${lightdash.attributes.fruit}` will be replaced with `'kiwi','orange','coconut'`. The final SQL will be `my_model.fruit IN ('kiwi','orange','coconut)`
+
+## Combining user attributes
+
+You can use several user attributes together with [user groups](/workspace-admin/manage-groups) to build an access matrix. One user attribute controls which tables and columns someone can use, another controls which rows they see, and you set both on user groups. To change what someone can access, add them to a user group or remove them from one.
+
+Common combinations include:
+
+- Department and region: which tables a team can use, for which regions
+- Role, region and job title: only managers see the employee salary column, and only for the regions and job titles they manage
+- Client and product line: which accounts an agency team sees, for which products
+- Data sensitivity and region: whether personal data columns are visible, for which regions
+
+The rest of this section works through the first one: a `department` user attribute that controls tables and columns, and a `region` user attribute that controls rows. The same pattern applies to any pair. The last part covers the one case where combining user attributes grants more than you intend.
+
+### Plan one user attribute per rule
+
+Give each rule its own user attribute, and decide what each one controls:
+
+| User attribute | Decides                  | Enforced with                            | Example values                            |
+| ------------ | ------------------------ | ---------------------------------------- | ----------------------------------------- |
+| `department` | Which tables and columns | `required_attributes` / `any_attributes` | `sales`, `marketing`, `finance`, `support` |
+| `region`     | Which rows               | `sql_filter`                             | `emea`, `amer`, `apac`, `all`             |
+
+Then create one group per value, and set the user attribute on the group:
+
+| Group     | User attribute value     |
+| --------- | ------------------------ |
+| Sales     | `department: sales`      |
+| Marketing | `department: marketing`  |
+| Finance   | `department: finance`    |
+| Support   | `department: support`    |
+| EMEA      | `region: emea`           |
+| AMER      | `region: amer`           |
+| APAC      | `region: apac`           |
+| Global    | `region: all`            |
+
+A person gets access by being in at least one group for each user attribute. Their access is where their values meet: picture `department` down the side and `region` across the top, and they can see each cell where one of their departments meets one of their regions.
+
+For someone in **Finance**, **EMEA** and **AMER**:
+
+|               | EMEA                                    | AMER                                    | APAC                                    |
+| ------------- | --------------------------------------- | --------------------------------------- | --------------------------------------- |
+| **Sales**     | <Icon icon="x" className="matrix-no" /> | <Icon icon="x" className="matrix-no" /> | <Icon icon="x" className="matrix-no" /> |
+| **Marketing** | <Icon icon="x" className="matrix-no" /> | <Icon icon="x" className="matrix-no" /> | <Icon icon="x" className="matrix-no" /> |
+| **Finance**   | <Icon icon="check" />                   | <Icon icon="check" />                   | <Icon icon="x" className="matrix-no" /> |
+| **Support**   | <Icon icon="x" className="matrix-no" /> | <Icon icon="x" className="matrix-no" /> | <Icon icon="x" className="matrix-no" /> |
+
+Someone needs a group for each user attribute to see anything. With a department group but no region group, their queries fail with a `Forbidden` error; with a region group but no department group, the tables are hidden from them.
+
+To change what someone sees, change their groups. For example, adding this person to **APAC** lets them see finance data for APAC too. Adding them to **Sales** lets them see sales data for EMEA and AMER.
+
+If your identity provider manages groups, sync them with [SCIM](/workspace-admin/sso/scim) and set the user attributes on the synced groups. Access then follows group membership in your identity provider.
+
+### Restrict tables and columns with one user attribute
+
+Gate a table with `required_attributes` on the model. In this example only people with `department: finance` can see or query `payments`:
+
+<CodeGroup>
+```yaml dbt v1.10+
+models:
+  - name: payments
+    config:
+      meta:
+        required_attributes:
+          department: finance
+```
+
+```yaml Lightdash YAML
+type: model
+name: payments
+
+required_attributes:
+  department: finance
+```
+</CodeGroup>
+
+When one table serves several departments, gate individual columns instead. Here sales, finance and support can all use `orders` and see revenue, but only finance sees margin and only support sees customer email:
+
+<CodeGroup>
+```yaml dbt v1.10+
+models:
+  - name: orders
+    config:
+      meta:
+        any_attributes:
+          department: [sales, finance, support]
+    columns:
+      - name: revenue
+      - name: margin
+        config:
+          meta:
+            dimension:
+              required_attributes:
+                department: finance
+      - name: customer_email
+        config:
+          meta:
+            dimension:
+              required_attributes:
+                department: support
+```
+
+```yaml Lightdash YAML
+type: model
+name: orders
+
+any_attributes:
+  department: [sales, finance, support]
+
+dimensions:
+  - name: revenue
+  - name: margin
+    required_attributes:
+      department: finance
+  - name: customer_email
+    required_attributes:
+      department: support
+```
+</CodeGroup>
+
+Metrics defined at model level don't inherit column restrictions, so set user attributes on them too. See [metric access control](#metric-access-control).
+
+### Restrict rows with another user attribute
+
+Filter rows with a `sql_filter` on each table that has a region column. To let some people see every row without listing every region, check for an `all` value first:
+
+<CodeGroup>
+```yaml dbt v1.10+
+models:
+  - name: payments
+    config:
+      meta:
+        required_attributes:
+          department: finance
+        sql_filter: >-
+          ('all' IN (${lightdash.attributes.region})
+          OR ${TABLE}.region IN (${lightdash.attributes.region}))
+```
+
+```yaml Lightdash YAML
+type: model
+name: payments
+
+required_attributes:
+  department: finance
+sql_filter: >-
+  ('all' IN (${lightdash.attributes.region})
+  OR ${TABLE}.region IN (${lightdash.attributes.region}))
+```
+</CodeGroup>
+
+Leave the user attribute's default value empty. Anyone who isn't in a region group then gets a `Forbidden` error instead of seeing every row. See [setting a default value](#setting-a-default-value-for-your-user-attribute).
+
+`sql_filter` applies when people query the table directly. If the table is also joined into other explores, filter the join with [`sql_on`](#filtering-joins-with-sql_on) as well.
+
+### When values only apply together
+
+Lightdash combines each user attribute's values from all of a person's groups into one list, then checks each user attribute separately. See [how user and group attribute values interact](#how-user-and-group-attribute-values-interact) above. So a person gets **every** combination of their values across user attributes.
+
+That's right when each of someone's values applies with all their other values. A finance analyst covering EMEA and AMER is in Finance, EMEA and AMER, and should see finance data for both regions.
+
+It grants too much when some values only apply together. Take a person who works in finance for EMEA and in sales for AMER. They should see two cells:
+
+|             | EMEA                                    | AMER                                    |
+| ----------- | --------------------------------------- | --------------------------------------- |
+| **Finance** | <Icon icon="check" />                   | <Icon icon="x" className="matrix-no" /> |
+| **Sales**   | <Icon icon="x" className="matrix-no" /> | <Icon icon="check" />                   |
+
+But their departments are `finance, sales` and their regions are `emea, amer`, so Lightdash fills in the whole grid:
+
+|             | EMEA                  | AMER                  |
+| ----------- | --------------------- | --------------------- |
+| **Finance** | <Icon icon="check" /> | <Icon icon="check" /> |
+| **Sales**   | <Icon icon="check" /> | <Icon icon="check" /> |
+
+They can see AMER finance data and EMEA sales data too.
+
+If anyone in your organization has access like this, scope the user attribute that controls rows to the value it goes with, instead of sharing one `region` user attribute:
+
+| Group           | User attribute values                          |
+| --------------- | ---------------------------------------------- |
+| Finance – EMEA  | `department: finance`, `finance_region: emea`  |
+| Sales – AMER    | `department: sales`, `sales_region: amer`      |
+
+Each department's tables then filter on their own user attribute:
+
+<CodeGroup>
+```yaml dbt v1.10+
+models:
+  - name: payments
+    config:
+      meta:
+        required_attributes:
+          department: finance
+        sql_filter: >-
+          ('all' IN (${lightdash.attributes.finance_region})
+          OR ${TABLE}.region IN (${lightdash.attributes.finance_region}))
+```
+
+```yaml Lightdash YAML
+type: model
+name: payments
+
+required_attributes:
+  department: finance
+sql_filter: >-
+  ('all' IN (${lightdash.attributes.finance_region})
+  OR ${TABLE}.region IN (${lightdash.attributes.finance_region}))
+```
+</CodeGroup>
+
+This works when each department has its own tables, because a table has one `sql_filter`. When several departments share a table and need different row rules, split it into one model per department.
+
+The trade-off is more groups: one per pair of values that actually exists, rather than one per value. Start with independent user attributes, and scope them only if you find people whose access doesn't fit every combination.
