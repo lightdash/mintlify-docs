@@ -83,7 +83,7 @@ Check both sidebar modes (a root-linked tab like Docs and a classic tab like API
 
 ## Sidebar filter
 
-`sidebar-filter.js` mounts a tab-scoped title filter before `#navigation-items` on desktop and below the tab picker inside the mobile drawer. It listens to `mintlify:navigate` for page changes. A body-level observer watches portal insertion without watching subtree mutations, so opening the mobile drawer can mount its filter independently of navigation.
+`sidebar-filter.js` mounts a tab-scoped title filter before `#navigation-items` on desktop and below the tab picker inside the mobile drawer. It listens to `mintlify:navigate` for page changes. Mintlify adds the mobile drawer's portal root to the body empty and fills it afterwards. A body-level observer watches for new portal roots and observes each root's subtree, never the page's, so opening the drawer mounts its filter independently of navigation.
 
 `sidebar-filter.css` uses Mintlify's `--gray-*`, `--primary`, and `--background-*` tokens. Filtering replaces the displayed tree with links and parent labels; clearing restores the native tree without changing its expansion state. Each tab retains its query until the reader clears it or selects a result.
 
