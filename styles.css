@@ -65,10 +65,12 @@
  */
 
 .sticky-first-col {
-  overflow-x: auto;
+  /* The theme's table scroll area does the scrolling and bleeds into the
+     page padding on both sides. Clip that bleed without making the wrapper
+     a second scroll container. */
+  overflow-x: clip;
+  display: flow-root;
   position: relative;
-  /* Explicit max width so the wrapper participates in horizontal scroll
-     instead of forcing the whole page to scroll. */
   max-width: 100%;
 }
 
@@ -87,7 +89,8 @@
 .sticky-first-col table th:first-child,
 .sticky-first-col table td:first-child {
   position: sticky;
-  left: 0;
+  /* Pin at the wrapper's visible edge, inside the clipped bleed. */
+  left: var(--page-padding, 0px);
   z-index: 1;
   min-width: 260px;
   max-width: 320px;
@@ -96,7 +99,7 @@
      the pinned column. Match the page background in each theme. */
   background-color: #ffffff;
   /* Subtle right-edge divider so the frozen column reads as separated. */
-  box-shadow: inset -1px 0 0 0 rgba(0, 0, 0, 0.08);
+  box-shadow: inset -1px 0 0 0 var(--table-line);
 }
 
 /* Header cells sit above body cells so the top-left corner stays clean. */
@@ -108,7 +111,83 @@
 html.dark .sticky-first-col table th:first-child,
 html.dark .sticky-first-col table td:first-child {
   background-color: #0b0b0f;
-  box-shadow: inset -1px 0 0 0 rgba(255, 255, 255, 0.1);
+}
+
+/*
+ * Gridlines for dense tables: a line under every row and between every
+ * column, so a reader can hold a row and a column across a long, wide table.
+ * Tables without the class keep the theme's open look.
+ *
+ * Usage: <div className="table-gridlines">…</div>, or alongside the pinned
+ * column as <div className="sticky-first-col table-gridlines">…</div>
+ */
+
+.sticky-first-col {
+  --table-line: rgba(0, 0, 0, 0.08);
+}
+
+html.dark .sticky-first-col {
+  --table-line: rgba(255, 255, 255, 0.1);
+}
+
+/* A full grid carries more ink than the pinned column's single divider, so
+   each line is fainter. Declared after the pin so it wins on a shared wrapper. */
+.table-gridlines {
+  --table-line: rgba(0, 0, 0, 0.064);
+}
+
+html.dark .table-gridlines {
+  --table-line: rgba(255, 255, 255, 0.08);
+}
+
+.table-gridlines table th,
+.table-gridlines table td {
+  border-bottom: 1px solid var(--table-line);
+}
+
+.table-gridlines table th:not(:first-child),
+.table-gridlines table td:not(:first-child) {
+  border-left: 1px solid var(--table-line);
+}
+
+/*
+ * With a pinned column, the browser paints the pinned cells on their own
+ * layer and rounds that layer to the pixel grid separately, so a row line
+ * split between a pinned cell and its neighbours can land a pixel apart.
+ * Each pinned cell draws the line for its whole row instead, across the
+ * wrapper's width. The cells keep a transparent bottom border as the line's
+ * slot, and column lines stop above it so the two never overlap.
+ */
+.sticky-first-col.table-gridlines {
+  container-type: inline-size;
+}
+
+.sticky-first-col.table-gridlines table th,
+.sticky-first-col.table-gridlines table td {
+  border-bottom-color: transparent;
+}
+
+.sticky-first-col.table-gridlines table th:first-child::after,
+.sticky-first-col.table-gridlines table td:first-child::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 100cqw;
+  height: 1px;
+  background: var(--table-line);
+  pointer-events: none;
+}
+
+/* The pinned column's own right edge stands in for column two's line. */
+.sticky-first-col.table-gridlines table th:not(:first-child),
+.sticky-first-col.table-gridlines table td:not(:first-child) {
+  border-left-width: 0;
+}
+
+.sticky-first-col.table-gridlines table th:nth-child(n + 3),
+.sticky-first-col.table-gridlines table td:nth-child(n + 3) {
+  background: linear-gradient(var(--table-line), var(--table-line)) left / 1px 100% no-repeat padding-box;
 }
 
 .agent-identity-support table {
