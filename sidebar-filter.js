@@ -3,13 +3,58 @@
   const queries = new Map();
   let controllers = [];
 
+  // Mintlify renders each page with the full navigation tree of that page's tab.
+  const tabs = new Map();
+  const requested = new Set();
+
+  function readManifest(root) {
+    try {
+      const manifest = JSON.parse(root.querySelector('template[data-mint="manifest"]').content.textContent);
+      for (const tab of manifest.nav.tabs) {
+        const entries = [];
+        const visit = (items, parents) => {
+          for (const item of items) {
+            if (item.href) {
+              entries.push({ title: item.sidebarTitle ?? item.title, href: item.href, parents });
+              continue;
+            }
+            if (item.root?.href) entries.push({ title: item.group, href: item.root.href, parents });
+            visit([...(item.pages ?? []), ...(item.groups ?? [])], item.group ? [...parents, item.group] : parents);
+          }
+        };
+        visit([...(tab.pages ?? []), ...(tab.groups ?? [])], []);
+        if (entries.some((entry) => entry.href === manifest.page.slug)) tabs.set(tab.tab, { title: tab.tab, entries });
+      }
+    } catch {
+      // Without a readable manifest the native sidebar stays as it is.
+    }
+  }
+
+  async function requestManifest(path) {
+    if (requested.has(path)) return;
+    requested.add(path);
+    try {
+      const response = await fetch(path);
+      if (!response.ok) return;
+      readManifest(new DOMParser().parseFromString(await response.text(), 'text/html'));
+      if (currentPath() === path) mount();
+    } catch {
+      // Same as an unreadable manifest.
+    }
+  }
+
+  const currentPath = () => document.documentElement.dataset.currentPath || location.pathname;
+
   function mount() {
-    const tabs = window.lightdashSidebarNavigation;
-    if (!tabs) return;
-    const path = document.documentElement.dataset.currentPath || location.pathname;
-    const tab = tabs.find((tab) => tab.entries.some((entry) => entry.href === path))
-      ?? tabs.find((tab) => tab.title === 'API' && path.startsWith('/api-reference/'));
-    if (!tab) return;
+    const path = currentPath();
+    const tab = [...tabs.values()].find((tab) => tab.entries.some((entry) => entry.href === path));
+    if (!tab) {
+      controllers.forEach((controller) => controller.abort());
+      controllers = [];
+      document.querySelectorAll('.nav-filter').forEach((element) => element.remove());
+      if (document.readyState !== 'loading') requestManifest(path);
+      return;
+    }
     controllers.forEach((controller) => controller.abort());
     controllers = [];
     document.querySelectorAll('.nav-filter').forEach((element) => element.remove());
@@ -149,8 +194,8 @@
   }
 
   window.addEventListener('mintlify:navigate', mount);
-  window.addEventListener('lightdash:navigation-ready', mount);
-  document.addEventListener('DOMContentLoaded', mount, { once: true });
+  const start = () => { readManifest(document); mount(); };
+  document.addEventListener('DOMContentLoaded', start, { once: true });
   // The mobile drawer mounts in a body portal independently of page navigation.
   const drawerObserver = new MutationObserver((records) => {
     if (!records.some((record) => record.addedNodes.length)) return;
@@ -160,5 +205,5 @@
     });
   });
   drawerObserver.observe(document.body, { childList: true });
-  mount();
+  start();
 })();
