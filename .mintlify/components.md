@@ -163,6 +163,12 @@ Neither is licence to sprawl — a Reference page whose *prose* table drifted wi
 
 Blank lines around the table are required — without them Mintlify renders the pipes as literal text.
 
+**Gridlines are for tables a reader has to track across.** Small tables keep the theme's open look. A long, dense table — a permission matrix with dozens of rows and a pinned first column — adds `table-gridlines` to the wrapper, which draws a faint line under every row and between every column so a cell stays tied to its row label and column header. Markdown tables take no props, so the wrapper class is the switch; it works alongside the pin or on its own.
+
+```mdx
+<div className="sticky-first-col table-gridlines">
+```
+
 ## Procedures
 
 `<Steps>` is for an ordered sequence where each step is an action the reader takes and the order is load-bearing. A list of options, a list of concepts, or a set of independent settings is a list — numbering it implies a sequence that doesn't exist.
