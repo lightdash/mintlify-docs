@@ -93,6 +93,6 @@ Collapsed groups unmount their children, so the filter reads titles and URLs fro
 
 The manifest is Mintlify's own rendering data, not a documented interface. When it can't be read, the filter doesn't mount and the native sidebar stays as it is. Recheck the filter when upgrading Mintlify.
 
-Run `.mintlify/sidebar-filter.browser.js` through `agent-browser eval --stdin` on the Docs introduction page at desktop width to check filtering, keyboard access, tab isolation, and client navigation. `.mintlify/sidebar-filter-mobile.browser.js` checks the drawer at mobile width.
+With a local preview running, `aube run check:sidebar-filter` checks filtering, keyboard access, tab isolation, and client navigation at desktop width, and `aube run check:sidebar-filter:mobile` checks the drawer at mobile width. Both run the scripts in `.mintlify/` through `agent-browser` against `http://localhost:3333`; set `DOCS_PREVIEW_URL` for another port.
 
 Mintlify documents the [script lifecycle and navigation API](https://www.mintlify.com/docs/customize/custom-scripts#run-code-after-page-navigation). `#navigation-items` and the mobile tab picker's markup remain theme internals.

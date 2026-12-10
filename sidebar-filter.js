@@ -55,13 +55,16 @@
       if (document.readyState !== 'loading') requestManifest(path);
       return;
     }
+    const roots = [...document.querySelectorAll('#sidebar, #mobile-nav')]
+      .filter((root) => root.querySelector('#navigation-items'));
+    const mounted = `${tab.title}\n${path}`;
+    if (roots.length && roots.every((root) => root.querySelector('.nav-filter')?.dataset.mounted === mounted)) return;
     controllers.forEach((controller) => controller.abort());
     controllers = [];
     document.querySelectorAll('.nav-filter').forEach((element) => element.remove());
 
-    for (const root of document.querySelectorAll('#sidebar, #mobile-nav')) {
+    for (const root of roots) {
       const navigation = root.querySelector('#navigation-items');
-      if (!navigation) continue;
       const controller = new AbortController();
       controllers.push(controller);
       const options = { signal: controller.signal };
@@ -72,6 +75,7 @@
 
       const panel = document.createElement('div');
       panel.className = 'nav-filter';
+      panel.dataset.mounted = mounted;
       panel.innerHTML = `
         <div class="nav-filter-field">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
