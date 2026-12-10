@@ -4,6 +4,15 @@
     window.addEventListener('mintlify:navigate', () => { clearTimeout(timeout); resolve(); }, { once: true });
     window.mintlify.navigate(path);
   });
+  async function waitForFilter() {
+    const deadline = performance.now() + 5000;
+    while (performance.now() < deadline) {
+      const found = document.querySelector('#sidebar input[aria-label="Filter navigation"]');
+      if (found) return found;
+      await new Promise(requestAnimationFrame);
+    }
+    throw new Error('The filter mounts once the tab\'s navigation is read');
+  }
   const input = document.querySelector('#sidebar input[aria-label="Filter navigation"]');
   if (!input) throw new Error('Sidebar has an accessible navigation filter');
   const filter = (value) => {
@@ -30,7 +39,7 @@
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
   if (!results.contains(document.activeElement)) throw new Error('Down Arrow focuses a result');
   await navigate('/api-reference/v1/introduction');
-  const apiInput = document.querySelector('#sidebar input[aria-label="Filter navigation"]');
+  const apiInput = await waitForFilter();
   if (apiInput.value) throw new Error('API has its own query');
   apiInput.value = 'scheduler';
   const started = performance.now();
@@ -67,8 +76,11 @@
   }
   await expectInView(destination);
   await navigate('/api-reference/v1/introduction');
-  const last = window.lightdashSidebarNavigation.find((tab) => tab.title === 'API').entries.at(-1);
-  const endpointInput = document.querySelector('#sidebar input');
+  const endpointInput = await waitForFilter();
+  endpointInput.value = 'a';
+  endpointInput.dispatchEvent(new Event('input', { bubbles: true }));
+  const lastLink = [...document.querySelectorAll('#sidebar .nav-filter-results a')].at(-1);
+  const last = { title: lastLink.querySelector('span').textContent, href: lastLink.getAttribute('href') };
   endpointInput.value = last.title;
   endpointInput.dispatchEvent(new Event('input', { bubbles: true }));
   const endpointArrival = new Promise((resolve) => window.addEventListener('mintlify:navigate', resolve, { once: true }));
