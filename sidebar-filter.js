@@ -201,13 +201,24 @@
   const start = () => { readManifest(document); mount(); };
   document.addEventListener('DOMContentLoaded', start, { once: true });
   // The mobile drawer mounts in a body portal independently of page navigation.
-  const drawerObserver = new MutationObserver((records) => {
-    if (!records.some((record) => record.addedNodes.length)) return;
-    requestAnimationFrame(() => {
+  // Mintlify adds the portal root to the body empty and fills it afterwards.
+  let drawerCheck = 0;
+  const mountInDrawer = () => {
+    cancelAnimationFrame(drawerCheck);
+    drawerCheck = requestAnimationFrame(() => {
       if (document.querySelector('#mobile-nav #navigation-items')
         && !document.querySelector('#mobile-nav .nav-filter')) mount();
     });
+  };
+  const portalObserver = new MutationObserver(mountInDrawer);
+  const bodyObserver = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeType === Node.ELEMENT_NODE) portalObserver.observe(node, { childList: true, subtree: true });
+      }
+    }
+    mountInDrawer();
   });
-  drawerObserver.observe(document.body, { childList: true });
+  bodyObserver.observe(document.body, { childList: true });
   start();
 })();
