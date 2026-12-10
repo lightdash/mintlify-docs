@@ -173,6 +173,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Google Sheets add-on","href":"/integrations/google-sheets/add-on","parents":["Integrations","Google Sheets"]},
 {"title":"Live sources","href":"/integrations/live-sources","parents":["Integrations"]},
 {"title":"Set up and manage","href":"/integrations/live-sources/set-up-and-manage","parents":["Integrations","Live sources"]},
+{"title":"Query with SQL","href":"/integrations/live-sources/query-with-sql","parents":["Integrations","Live sources"]},
 {"title":"Airtable","href":"/integrations/live-sources/airtable","parents":["Integrations","Live sources"]},
 {"title":"Amplitude","href":"/integrations/live-sources/amplitude","parents":["Integrations","Live sources"]},
 {"title":"Attio","href":"/integrations/live-sources/attio","parents":["Integrations","Live sources"]},
