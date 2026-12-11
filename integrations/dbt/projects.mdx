@@ -131,6 +131,8 @@ For ready-to-use workflow templates, see the [`lightdash/cli-actions`](https://g
 
 The project is connected to a remote git source (GitHub, GitLab, Azure DevOps, or Bitbucket) or to dbt Cloud in Project Settings. Every method triggers the same server-side refresh: Lightdash pulls the connected branch, compiles it using the UI Connection Settings, and updates the project. A [dbt Cloud connection](/integrations/connect-project#dbt-cloud) doesn't compile: the refresh reads what dbt Cloud recorded in the environment's last run. The methods differ only in how you trigger that refresh.
 
+For a git source, Lightdash clones only the latest commit of the connected branch, but it clones the whole repository at that commit, including directories outside the dbt project directory. A checkout that's too large fails the refresh, so a monorepo can fail to sync even when its dbt project is small. For the ways around it, see [Deploying large dbt projects](/workflow/deploying-large-dbt-projects#deploy-from-ci-when-the-repository-is-too-large-to-clone).
+
 The server-side compile doesn't use dbt, a `profiles.yml` or warehouse credentials on your own machine, so a local `dbt debug` or warehouse permission error doesn't stop Lightdash from refreshing the project.
 
 You can also run [`lightdash deploy`](#cli-deploy-methods) against a git-connected project. It compiles locally or in CI instead of pulling the connected branch, and its result stays in place until the next refresh. Don't use it on projects with [multiple dbt sources](#connecting-multiple-dbt-sources).
@@ -234,7 +236,7 @@ Push and merge your changes to the branch your Lightdash project is connected to
 
 `lightdash deploy` does not use the UI **Target name** setting. It uses the local `profiles.yml` default, or whatever `--target` overrides it with. Only the Git connection methods respect the UI Target name.
 
-`lightdash deploy` runs the `dbt` installed where you run the CLI, so dbt plugins installed there, such as dbt-loom, take part in the compile. Git connection methods compile with Lightdash's own dbt installation, which has dbt-core and the warehouse adapters only, so third-party dbt plugins don't run on a server-side refresh.
+`lightdash deploy` runs the `dbt` installed where you run the CLI, so dbt plugins installed there, such as dbt-loom, take part in the compile. The CLI leaves out models that a plugin injects from another dbt project, because they have no file in the project it compiles; to deploy them as Explores, pass that project's manifest with [`--combine-manifest`](/workflow/cli/reference#lightdash-deploy). Git connection methods compile with Lightdash's own dbt installation, which has dbt-core and the warehouse adapters only, so third-party dbt plugins don't run on a server-side refresh.
 
 Saving connection settings on a Git-connected project with **Test & deploy project** also queues a server-side compile. Lightdash saves the settings before it compiles. If you compile locally and deploy with `lightdash deploy`, set the dbt connection **Type** to **CLI**: saving then only tests the warehouse connection.
 
@@ -361,7 +363,7 @@ The most common causes are:
 - The parent project has not completed a server-side refresh since additional sources were added, so it has no merged manifest yet. Run **Test & deploy** on the parent first.
 - Your local repo isn't recognised as one of the parent's sources, in which case the CLI says `the local dbt project is not a source of this Lightdash project`.
 - You passed `--no-combine`, which skips the fetch.
-- The project has only one dbt source. Lightdash only persists a merged manifest for a project with multiple dbt sources, so a single-dbt-project preview never has one to fetch — the CLI logs `No server manifest found; continuing with the preview manifest` instead. See [`--defer`](/workflow/cli/reference) in the CLI reference for what that preview contains and how to combine a prod manifest in yourself with `--combine-manifest`.
+- The project has only one dbt source. Lightdash only persists a merged manifest for a project with multiple dbt sources, so a single-dbt-project preview never has one to fetch — the CLI logs `No server manifest found; continuing with the preview manifest` instead. See [`--defer`](/workflow/cli/reference#defer) in the CLI reference for what that preview contains.
 
 Passing `--combine-manifest <path-or-url>` explicitly overrides the automatic fetch, and is still the right option when you want a specific manifest rather than the parent's. It takes a single file, so in a project with more than two sources that file must already contain the full merged set.
 
@@ -402,7 +404,7 @@ This setting is found under Advanced configuration options
 
 You can filter out models in your dbt project that you don't want to see in Lightdash. This is useful if you have a large dbt project and you want to speed up the sync process. Unlike [Tables configuration](/semantic-layer/tables#choosing-which-tables-appear-in-lightdash), this selector is applied to the dbt models, so it will skip the entire compilation process for the models that you don't want to see in Lightdash. For a side-by-side comparison of the two settings, see [Tables configuration vs. dbt selector](/semantic-layer/tables#tables-configuration-vs-dbt-selector).
 
-To do this, you can add a **dbt selector** to your project settings. This is a JSON object that contains the models you want to include in Lightdash.
+To do this, you can add a **dbt selector** to your project settings. It uses dbt's node selection syntax, the same as `dbt ls --select`, and it can't name a YAML selector from `selectors.yml`.
 
 For example, if you only want to include the `my_model` and all models with the `lightdash` tag in Lightdash, you can add the following to your dbt project settings:
 ```console
@@ -425,7 +427,7 @@ In a project with [multiple dbt sources](#connecting-multiple-dbt-sources), each
 
 The selector doesn't filter seeds: Lightdash always includes every seed in the project. To see which models a selector matches, run `dbt ls --select "<your selector>"` locally; it doesn't list seeds. Tags set with `+tags` on a folder in `dbt_project.yml` apply to every model in that folder, so they count towards the selector too.
 
-When you add or rename a model, it has no Explore until it matches the selector. Charts and dashboards that use it show `Explore "<name>" does not exist.`, and refreshing again doesn't help. Give the model the tag or other property the selector matches, merge the change, then refresh.
+When you add or rename a model, it has no Explore until it matches the selector. Charts and dashboards that use it show `Explore "<name>" does not exist.`, and refreshing again doesn't help. Give the model the tag or other property the selector matches, merge the change, then refresh. A join to a model outside the selector is skipped with a warning, so give the models your Explores join to the same tag.
 
 Lightdash reads warehouse metadata only for the tables of the models and seeds it compiles. On BigQuery and Athena, if the warehouse credentials can't read one of those tables, the model still compiles without column types from the warehouse, and querying it fails until the credentials can read it.
 

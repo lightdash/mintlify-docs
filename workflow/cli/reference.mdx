@@ -133,15 +133,14 @@ These options apply to `lightdash deploy`, `lightdash preview`, and `lightdash s
   - 0 (Monday) to 6 (Sunday)
 - `--source <name>` (deprecated)
   - The dbt source to deploy, by name. Its explores use that source's warehouse connection. Lightdash infers the source from your dbt project; use this flag only if the deploy is rejected because the source cannot be inferred. Overrides [`lightdash config set-source`](#lightdash-config-set-source). See [multiple warehouse connections](/workspace-admin/multiple-warehouse-connections#deploy-from-the-cli).
-- `--use-batched-deploy`
-  - (default: false)
-  - Deploy explores in batches instead of a single request. Useful for large projects that exceed payload size limits
+- `--no-batched-deploy`
+  - Upload every explore in a single request. By default, the CLI uploads explores in batches, which keeps a large project under the request size limit. `--use-batched-deploy` is still accepted and has no effect.
 - `--batch-size [number]`
   - (default: 50)
-  - Number of explores to include in each batch when using batched deploy
+  - Number of explores to include in each batch, from 1 to 1000
 - `--parallel-batches [number]`
   - (default: 1)
-  - Number of batches to upload in parallel when using batched deploy. Use with caution as higher values may overwhelm the server
+  - Number of batches to upload in parallel, from 1 to 50. Use with caution as higher values may overwhelm the server
 
 ### Preview options
 
@@ -159,7 +158,7 @@ These options apply to `lightdash preview` and `lightdash start-preview`.
   - (default: false)
   - Skip copying content from the source project
 - `--combine-manifest <path-or-url>`
-  - Path or http(s) URL to an additional dbt `manifest.json`. Models present in this file but missing from the preview-generated manifest are merged in so the preview reflects the full project even when dbt was only run on a subset of models. The preview-generated manifest always wins on conflicts. URLs (for example, a presigned S3 URL) are fetched at runtime so the manifest does not need to be downloaded first. Passing this overrides the manifest the CLI would otherwise fetch from Lightdash.
+  - Path or http(s) URL to an additional dbt `manifest.json`, such as the manifest of another dbt project. Compiled models present in this file but missing from the preview-generated manifest are merged in, so the file has to come from `dbt compile`, `dbt run` or `dbt build`. The preview-generated manifest lists every model in your local dbt project, including models outside a `--select`, so the flag doesn't add the unselected models of that project back. The preview-generated manifest always wins on conflicts. URLs (for example, a presigned S3 URL) are fetched at runtime so the manifest does not need to be downloaded first. Passing this overrides the manifest the CLI would otherwise fetch from Lightdash.
 - `--no-combine`
   - (default: false)
   - Skip fetching the upstream project's manifest from Lightdash. By default the CLI fetches it and merges it into the preview, which is what makes models from a project's other [dbt sources](/integrations/dbt/projects#connecting-multiple-dbt-sources) appear in the preview. Use this to preview only your local repo's models. Ignored when `--combine-manifest` is set.
@@ -281,14 +280,16 @@ These dbt flags work with Lightdash commands that support dbt options. [Read the
 - `--target [name]`
 - `--no-version-check`
 - `--state [state]`
+  - A local directory that holds a dbt `manifest.json`, such as the artifacts of your last production run. The CLI passes the path to dbt and doesn't download a manifest from Lightdash.
 - `--full-refresh`
-- `--defer` (works with `lightdash preview` and `lightdash compile`)
+- `--defer` (works with `lightdash compile`, `lightdash deploy`, `lightdash preview` and `lightdash start-preview`)
 
 #### `--defer`
 
 `--defer` is commonly paired with `--state` and `--select state:modified+` to limit a preview to changed models. The behavior below is specific to how Lightdash builds the explore list and differs from a plain `dbt build --defer`.
 
 - `--defer` only resolves Lightdash-joined upstream models against the prod state manifest. It does not promote arbitrary unmodified models from the state manifest into the preview as standalone explores. With `--select state:modified+`, the preview contains the modified models (compiled to the dev/CI schema), their downstream models, and any models referenced through Lightdash join configs (deferred to the prod relations). Standalone `tag:lightdash` models that are not joined to a modified model will not appear. This is the scope of the fix shipped in [lightdash/lightdash#20672](https://github.com/lightdash/lightdash/pull/20672).
+- Joins are followed from the selected models outwards. A model that declares a join to a selected model, but isn't selected itself, isn't added to the preview. Add it to `--select`.
 - **Do not pass `--favor-state` to preview workflows.** `--favor-state` makes selected nodes prefer the prod relation over the freshly built dev relation, which silently routes the modified model back to stale prod data — the opposite of the intent of a PR preview.
 - **The comma in dbt's `--select` is `AND`, not `OR`.** `--select 'tag:lightdash,state:modified+'` resolves to "modified models that are also tagged `lightdash`", which usually narrows to one or two explores rather than the broader set most users expect. Use space-separated arguments (`--select tag:lightdash state:modified+`) for `OR`.
 
@@ -740,7 +741,7 @@ For native projects, see [Deploy Lightdash YAML](/semantic-layer/yaml#step-4-dep
 - `--create [project_name]`
   - Create a new project. If a project name is not provided, you'll be prompted for one on creation
 - `--combine-manifest <path-or-url>`
-  - Path or http(s) URL to an additional dbt `manifest.json`. Models present in this file but missing from the deploy-generated manifest are merged in so the deploy reflects the full project even when dbt was only run on a subset of models. The deploy-generated manifest always wins on conflicts. URLs (for example, a presigned S3 URL) are fetched at runtime so the manifest does not need to be downloaded first. Unlike `preview` and `start-preview`, `deploy` never fetches a manifest from Lightdash on its own, so this flag is the only way to combine one.
+  - Path or http(s) URL to an additional dbt `manifest.json`, such as the manifest of another dbt project. Compiled models present in this file but missing from the deploy-generated manifest are merged in, so the file has to come from `dbt compile`, `dbt run` or `dbt build`. The deploy-generated manifest lists every model in your local dbt project, including models outside a `--select`, so the flag doesn't add the unselected models of that project back. The deploy-generated manifest always wins on conflicts. URLs (for example, a presigned S3 URL) are fetched at runtime so the manifest does not need to be downloaded first. Unlike `preview` and `start-preview`, `deploy` never fetches a manifest from Lightdash on its own, so this flag is the only way to combine one.
 - `--disable-timestamp-conversion [true|false]`
   - (default: false)
   - Snowflake only. Disable converting timestamps to UTC. Only honored together with `--create`; the value is persisted to the new project. When deploying to an existing project, the flag is ignored with a warning and the saved project setting is used instead.
@@ -757,22 +758,16 @@ Create a new project that uses the `production` credentials from your local dbt 
 lightdash deploy --create --target production
 ```
 
-Deploy a large project with many explores using batched deploy:
+Deploy a very large project with bigger batches, uploaded in parallel:
 
 ```bash
-lightdash deploy --use-batched-deploy
+lightdash deploy --batch-size 100 --parallel-batches 3
 ```
 
-Deploy with custom batch settings for very large projects:
+Deploy this dbt project together with the compiled models of another dbt project:
 
 ```bash
-lightdash deploy --use-batched-deploy --batch-size 100 --parallel-batches 3
-```
-
-Deploy a subset of models while keeping the rest of the project intact by merging in an existing manifest:
-
-```bash
-lightdash deploy --select "tag:marketing" --combine-manifest ./prod-manifest.json
+lightdash deploy --combine-manifest ../upstream/target/manifest.json
 ```
 
 #### Partial deploys
@@ -807,7 +802,7 @@ The two CLI commands above (`lightdash deploy` and `lightdash refresh`) are ofte
 | **What it does** | Compiles local dbt or native Lightdash YAML models and uploads them to Lightdash. dbt projects run `dbt compile` or `dbt list`; native projects compile directly from YAML. | Tells the Lightdash server to pull the connected Git branch and compile it using the saved semantic layer format and warehouse connection. |
 | **Where compilation happens** | Locally (laptop or CI runner) | Lightdash servers |
 | **Requires a remote git connection?** | No | Yes |
-| **Flags** | Many (`--project`, `--select`, `--full-refresh`, `--create`, `--use-batched-deploy`, etc.) | Essentially none (just `--verbose`) |
+| **Flags** | Many (`--project`, `--select`, `--full-refresh`, `--create`, `--prune`, etc.) | Essentially none (just `--verbose`) |
 | **Use when** | You've changed models locally and want to publish those files to a Lightdash project. | Lightdash already points at a Git repo and you want it to pull the latest committed changes. |
 
 **Rule of thumb:**

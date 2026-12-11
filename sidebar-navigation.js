@@ -100,6 +100,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Preview projects","href":"/workflow/preview-projects","parents":["Workflow"]},
 {"title":"Pull requests","href":"/workflow/pull-requests","parents":["Workflow"]},
 {"title":"Automate with CI/CD","href":"/workflow/set-up-ci-cd","parents":["Workflow"]},
+{"title":"Deploying large dbt projects","href":"/workflow/deploying-large-dbt-projects","parents":["Workflow"]},
 {"title":"Validating your content","href":"/workflow/validating-your-content","parents":["Workflow"]},
 {"title":"Content as code","href":"/workflow/content-as-code","parents":["Workflow"]},
 {"title":"Local data app development","href":"/workflow/local-data-app-development","parents":["Workflow"]},
