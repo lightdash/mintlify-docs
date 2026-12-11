@@ -82,6 +82,7 @@ window.lightdashSidebarNavigation = [
 {"title":"External","href":"/semantic-layer/pre-aggregates/external","parents":["Semantic layer","Pre-aggregates"]},
 {"title":"Monitoring and debugging","href":"/semantic-layer/pre-aggregates/monitoring","parents":["Semantic layer","Pre-aggregates"]},
 {"title":"CLI audit","href":"/semantic-layer/pre-aggregates/audit-with-cli","parents":["Semantic layer","Pre-aggregates"]},
+{"title":"Data freshness","href":"/semantic-layer/data-freshness","parents":["Semantic layer"]},
 {"title":"lightdash.config.yml","href":"/semantic-layer/lightdash-config-yml","parents":["Semantic layer"]},
 {"title":"Writing descriptions","href":"/semantic-layer/writing-descriptions","parents":["Semantic layer"]},
 {"title":"Modeling strategies","href":"/semantic-layer/modeling-strategies","parents":["Semantic layer"]},
