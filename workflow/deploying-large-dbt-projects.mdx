@@ -1,0 +1,142 @@
+---
+title: "Deploying large dbt projects"
+sidebarTitle: "Deploying large dbt projects"
+description: "Choose how to deploy and preview a dbt project that is large or split across several projects"
+doc-type: guide
+---
+
+By default, every sync and every preview compiles every model in your dbt project. That gets slow when the project has thousands of models, and it stops working when the repository is too big to clone or the dbt code is split into several projects. You have five ways to change the default:
+
+- **Scope the project:** sync only the models people query in Lightdash.
+- **Partial deploys:** deploy only the models a change touched.
+- **Selected previews:** preview only the models a branch changed.
+- **Several dbt projects in one Lightdash project:** merge them as dbt sources, or combine their manifests.
+- **CLI deploys from CI:** compile outside Lightdash when the repository is too large for it to clone.
+
+## Choose an approach
+
+Start from the problem you have:
+
+- **Syncs are slow, and Lightdash uses a fraction of the models:** [scope the project](#scope-the-project-to-the-models-you-query). Do this first whatever else applies, because it shortens every refresh, deploy, and preview.
+- **Pull request previews take too long:** [preview only what changed](#preview-only-what-changed).
+- **Production deploys from CI are still slow after scoping:** [deploy only what changed](#deploy-only-what-changed).
+- **Your dbt code is split into several dbt projects:** [build one Lightdash project from several dbt projects](#build-one-lightdash-project-from-several-dbt-projects).
+- **The repository is too large for Lightdash to clone:** [shrink it, or deploy from CI](#deploy-from-ci-when-the-repository-is-too-large-to-clone).
+
+For production, stay on a [Git connection](/integrations/dbt/projects#git-connection-methods) with a dbt selector for as long as it works. Lightdash compiles the project itself, so CI needs no dbt install and no warehouse credentials, and dbt write-back keeps working. Move production to `lightdash deploy` only for something a server-side compile can't do: partial deploys, a dbt plugin such as dbt-loom, or a repository that's too big to clone.
+
+## Scope the project to the models you query
+
+Large dbt projects are mostly staging and intermediate models that nobody opens in Lightdash. Tag the models you want, and sync only those.
+
+Choose it for any project where Lightdash needs a subset of the models. It's the only approach here that speeds up a Git refresh.
+
+To set it up, give the models a tag such as `lightdash`, then select on it:
+
+- **Git connection:** set the project's [dbt selector](/integrations/dbt/projects#dbt-selector) to `tag:lightdash`.
+- **CLI:** pass the same selection on every `lightdash deploy`, `lightdash preview`, and `lightdash start-preview`. The CLI [doesn't read the dbt selector](/workflow/cli/reference#dbt-node-selection).
+
+```bash
+lightdash deploy --select tag:lightdash
+```
+
+Select on a tag, not on a YAML selector from `selectors.yml`. The dbt selector setting can't name a YAML selector, so a tag is the one selection you can write the same way in the project settings and on the command line. If you do use a YAML selector on the CLI, pass it with `--selector`. `--select` has no `selector:` method.
+
+What to expect:
+
+- A model outside the selection has no explore. On a Git refresh, a join to one is skipped with a warning, so tag every model your explores join to. With `--select`, the CLI [adds joined models](/workflow/cli/reference#lightdash-compile) itself.
+- A Git refresh makes the project match the selector. Narrow the selector and the next refresh removes the explores that no longer match, and charts built on them show in the [validator](/workflow/validating-your-content).
+- A Git refresh always compiles the whole selection. Only the CLI can sync part of it.
+- [Tables configuration](/semantic-layer/tables#tables-configuration-vs-dbt-selector) doesn't shorten a sync. It hides tables after Lightdash has compiled them.
+
+## Deploy only what changed
+
+A partial deploy compiles and uploads the models you select and leaves the rest of the project as it was.
+
+Choose it when production already deploys from CI with `lightdash deploy`, and a full deploy is still too slow after scoping.
+
+```bash
+lightdash deploy --select state:modified+ --state ./prod-artifacts
+```
+
+`--state` is a directory on the CI runner that holds the `manifest.json` from your last production dbt run. The CLI doesn't download one from Lightdash, so fetch it in an earlier step of the job.
+
+What to expect:
+
+- The deploy adds and updates explores for the selected models and the models they join to. [Every other explore stays](/workflow/cli/reference#partial-deploys) as it was last deployed.
+- A change that removes an explore, such as `hidden: true`, doesn't take effect until a full deploy or a deploy with `--prune`.
+- Keep a full `lightdash deploy` on a schedule, such as nightly, so anything a selection missed is corrected within a day.
+- Explores upload in batches, which keeps a large project under the request size limit. To change the batch size, see [deployment options](/workflow/cli/reference#deployment-options).
+- On a project that also has a Git connection, the next refresh [replaces what you deployed](/integrations/dbt/projects#cli-deploy-methods).
+
+## Preview only what changed
+
+A selected preview compiles the models a branch changed, and reads the models they join to from production.
+
+Choose it when pull request previews take too long, or when CI builds only the changed models into its own schema.
+
+```bash
+lightdash start-preview --name "pr-482" --select state:modified+ --state ./prod-artifacts --defer
+```
+
+What to expect:
+
+- The preview holds the selected models and the models they join to, and nothing else. Charts and dashboards copied from the parent project that are built on other models have no explore to run against.
+- With [`--defer`](/workflow/cli/reference#defer), joined models you didn't select read from the production tables recorded in the `--state` manifest. Without it, they read from the schema of the target you compiled with, where they have to exist.
+- Joins are followed outwards from the selected models. A model that joins to a changed model, but isn't selected itself, is left out. Add it to `--select`, and build it in that target's schema.
+- The preview queries with the credentials of the `profiles.yml` target that created it, so that account needs to read the production schema as well as the CI schema. To use the parent project's connection instead, pass [`--no-warehouse-credentials`](/workflow/cli/reference#preview-options).
+- [`--combine-manifest`](/workflow/cli/reference#preview-options) doesn't fill in the rest of a single dbt project. It adds models that are missing from your local manifest, and a local manifest lists every model in the project, selected or not.
+
+To preview the whole project, run the preview without a selection flag.
+
+## Build one Lightdash project from several dbt projects
+
+How you sync several dbt projects into one Lightdash project depends on how they reference each other.
+
+**The projects don't `ref()` each other.** Connect each one as a [dbt source](/integrations/dbt/projects#connecting-multiple-dbt-sources) on a Git connection. Lightdash compiles every source on each refresh and merges the results, and you relate models across sources with [joins](/integrations/dbt/projects#refs-between-sources).
+
+- Additional sources have to be GitHub or Bitbucket repositories.
+- Never run `lightdash deploy` against the project. It replaces the merged explores with one repository's models.
+- `lightdash preview` and `lightdash start-preview` [fetch the other sources' models](/integrations/dbt/projects#preview-projects) from the parent project, so a preview from one repository still has all of them.
+
+**The projects use cross-project refs in dbt Cloud.** Use the [dbt Cloud connection](/integrations/connect-project#2-import-a-dbt-project).
+
+**The projects use cross-project refs through dbt-loom.** A Git refresh [doesn't run dbt plugins](/integrations/dbt/projects#things-to-know), so compile in CI, where dbt-loom is installed, and deploy with the CLI. The CLI leaves out the upstream models that dbt-loom injects, because they have no file in the project it's compiling. To deploy them as explores too, compile the upstream project and pass its manifest:
+
+```bash
+dbt compile --project-dir ../upstream
+lightdash deploy --combine-manifest ../upstream/target/manifest.json
+```
+
+- [`--combine-manifest`](/workflow/cli/reference#lightdash-deploy) adds only compiled models, so the manifest has to come from `dbt compile`, `dbt run`, or `dbt build`.
+- It takes one file. With three or more dbt projects, that file has to hold all the others.
+- Deploying each dbt project to the same Lightdash project in turn doesn't work. A full deploy replaces the explores the previous one uploaded.
+
+## Deploy from CI when the repository is too large to clone
+
+A Git refresh [clones the whole repository](/integrations/dbt/projects#git-connection-methods) at the latest commit of the connected branch, not only the dbt project directory. In a monorepo, every other team's files count, and a checkout that's too large fails the sync.
+
+To see the size of what Lightdash clones, make the same clone yourself:
+
+```bash
+git clone --single-branch --depth 1 --no-tags --branch main <repository-url> size-check
+du -sh size-check
+```
+
+Fix it in this order:
+
+1. **Remove what doesn't need to be in Git.** Check the branch for large files, such as data files and build output.
+2. **Give dbt its own repository.** Move the dbt project out of the monorepo. The project keeps its Git connection, so refreshes and write-back work as before.
+3. **Deploy from CI.** Set the dbt connection type to **CLI** and run [`lightdash deploy` on every merge](/workflow/set-up-ci-cd#deploy-changes-to-lightdash).
+
+With the **CLI** connection type, you give up:
+
+- **Refresh dbt**, `lightdash refresh`, and the refresh API. Every sync is a CI run, and CI needs dbt, a `profiles.yml`, and warehouse credentials.
+- [dbt write-back](/integrations/dbt/write-back) and [AI writeback](/agents/ai-writeback), which open pull requests through the Git connection.
+- Previews created [from a branch in the app](/workflow/preview-projects#lightdash-app). Create them with the CLI instead.
+
+## Keep one way of syncing production
+
+Sync production with a Git refresh or with `lightdash deploy`, not both. A refresh replaces whatever the CLI deployed, so the project changes depending on which ran last.
+
+If you do run both, make them compile the same thing: deploy from the connected branch after the merge, with the same selection as the [dbt selector](/integrations/dbt/projects#dbt-selector) and the same [target name](/integrations/dbt/projects#things-to-know).
