@@ -2,10 +2,11 @@
     scope, so everything the component references must live inside this one
     export — module-level constants would be undefined at runtime. */}
 
-export const CopyPromptButton = () => {
-  const START_PROMPT =
-    "Read https://docs.lightdash.com/start.md then help me setup a Lightdash project...";
-  const PROMPT_DISPLAY = "“" + START_PROMPT + "”";
+export const CopyPromptButton = ({
+  prompt = "Read https://docs.lightdash.com/start.md then help me setup a Lightdash project...",
+  ariaLabel = "Copy the agent start prompt to your clipboard",
+}) => {
+  const PROMPT_DISPLAY = "“" + prompt + "”";
   const COPIED_DISPLAY =
     "✓ Copied — now paste that into your coding agent for a guided walkthrough!";
   const CYCLE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./:;[]<>";
@@ -85,7 +86,7 @@ export const CopyPromptButton = () => {
 
   const handleClick = () => {
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(START_PROMPT).catch(() => { });
+      navigator.clipboard.writeText(prompt).catch(() => { });
     }
     setCopied(true);
     setTarget(COPIED_DISPLAY);
@@ -111,7 +112,7 @@ export const CopyPromptButton = () => {
       <button
         type="button"
         className="copy-prompt-btn"
-        aria-label="Copy the agent start prompt to your clipboard"
+        aria-label={ariaLabel}
         onClick={handleClick}
       >
         <span className="copy-prompt-icons" aria-hidden="true">
@@ -134,7 +135,8 @@ export const CopyPromptButton = () => {
         }
         aria-hidden="true"
       >
-        {text}
+        <span className="copy-prompt-preview-sizer">{PROMPT_DISPLAY}</span>
+        <span>{text}</span>
       </p>
     </div>
   );
