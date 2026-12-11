@@ -106,6 +106,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Migrate dashboards","href":"/workflow/migrate-dashboards-between-projects","parents":["Workflow"]},
 {"title":"Editing dashboards with agents","href":"/workflow/edit-dashboards-with-agents","parents":["Workflow"]},
 {"title":"Agent skills","href":"/workflow/install-agent-skills","parents":["Workflow"]},
+{"title":"Developing project context","href":"/workflow/developing-project-context","parents":["Workflow"]},
 {"title":"Set up VS Code","href":"/workflow/set-up-vs-code","parents":["Workflow"]},
 {"title":"Rename models and fields","href":"/workflow/rename-models-and-fields","parents":["Workflow"]},
 {"title":"Keyboard shortcuts","href":"/workflow/keyboard-shortcuts","parents":["Workflow"]},
