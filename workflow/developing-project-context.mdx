@@ -6,90 +6,67 @@ doc-type: guide
 
 [Lightdash's agent skills](/workflow/install-agent-skills) teach your agent how Lightdash works: the YAML, the CLI, content as code. They can't teach it how *your* organization works: which models matter, how your team runs dbt, what this quarter's goals are, or how your analysts investigate a drop in returns. That knowledge is your project context, and this guide covers how to write it, organize it, and keep it accurate.
 
-The examples follow Larkspur Outdoor, a fictional outdoor gear retailer with a dbt project on Snowflake and a Lightdash instance on top of it.
+The examples follow Larkspur Outdoor, a fictional outdoor gear retailer with an online store, a dbt project on Snowflake, and a Lightdash instance on top of it.
 
 ## Context is knowledge written down
 
 Context is knowledge your agent reads, usually as Markdown files. It reaches the agent at one of two times:
 
-- **Instructions** load at the start of every session. Depending on the tool, you'll see them called `AGENTS.md` or `CLAUDE.md`, a system prompt, or agent instructions.
+- **Instructions** load at the start of every session. For coding agents, that's `AGENTS.md` at the root of your repository.
 - **Skills** load during a session, when a task needs them. The agent sees each skill's name and description up front, and opens the full skill when a request matches.
-
-A skill is modular context: a folder with a `SKILL.md` file, and optionally more files beside it. Instructions cost space in every session, so they hold only what every task needs. Skills hold everything else, and load only when they're useful.
 
 The same split applies to coding agents in your repository and to Lightdash agents:
 
 | | Coding agents (Claude Code, Cursor, Codex) | Lightdash agents |
 | --- | --- | --- |
-| Loads every session | `AGENTS.md` or `CLAUDE.md` | [Agent instructions](/agents/set-up-agents#instructions) and [`lightdash.project_context.yml`](/agents/agent-context) |
+| Loads every session | `AGENTS.md` | [Agent instructions](/agents/set-up-agents#instructions) and [`lightdash.project_context.yml`](/agents/agent-context) |
 | Loads when needed | Skills in the repository or your home directory | [Custom skills](/agents/custom-agent-skills) and [knowledge documents](/agents/knowledge-documents) |
 | Lives in | Your repository | Lightdash, or your repository through [skills as code](/agents/agents-as-code#skills-as-code) |
 
 Skills as code is what connects the two. Lightdash agent skills live in `lightdash/skills/` in the same checkout as your dbt project, so your coding agent can write and review them like any other file, and `lightdash upload` publishes them.
 
-## Skills load in layers too
+## Load context in layers
 
-The same always-or-sometimes split works inside a skill. `SKILL.md` is the part that always loads when the skill opens: the core rules, and an index of the reference files the agent can open next. Longer reference material goes in `resources/`, and the agent reads a file only when the task calls for it.
+Whatever you're writing, use the same pattern: a short core that always loads, with links to detail the agent opens only when the task needs it.
 
-The installed `developing-in-lightdash` skill works this way. Its `SKILL.md` covers the common tasks and mistakes in a few hundred lines, then points to `metrics-reference.md`, `dashboard-reference.md`, and a reference file per chart type. An agent fixing one metric never reads the chart references.
+- **Instructions:** `AGENTS.md` holds the rules every task needs, plus an index of a `docs/` directory. Each doc covers one part of your project or business, and the agent reads it when the work touches that part.
+- **Skills:** `SKILL.md` holds the core steps, plus an index of a `references/` folder with the longer detail.
 
-For the index to work, say in `SKILL.md` when to open each file:
+For coding agents, the folder names are a convention, not a requirement: call it `resources/` or anything else. What makes it work is the Markdown links in `AGENTS.md` or `SKILL.md`, and a note on when to open each one. Lightdash agent skills are the exception: Lightdash reads their reference files only from `resources/`, and lists them for the agent automatically.
 
 ```markdown
 ## References
 
-- `resources/polars.md`: read before writing a Python step that uses Polars.
-- `resources/forecasting.md`: read when the request asks for a forecast or a trend projection.
+- [Polars](references/polars.md): read before writing a Python step that uses Polars.
+- [Forecasting](references/forecasting.md): read when the request asks for a forecast or a trend projection.
 ```
 
-## Sort your context with three questions
+The installed `developing-in-lightdash` skill works this way. Its `SKILL.md` covers the common tasks and mistakes, then links to a reference file per topic, such as metrics, dashboards, and each chart type. An agent fixing one metric never reads the chart references.
 
-Most context problems come from putting knowledge at the wrong level: everything in instructions, so each session starts buried in detail, or one giant skill that loads a manual for a one-line change. Ask three questions in order:
+## Sort your context
 
-1. **What does the agent need for every task?** That goes in instructions.
-2. **What knowledge is only sometimes useful, and belongs together?** Each group becomes a skill.
-3. **Within a skill, what's needed every time it loads, and what's optional detail?** The first goes in `SKILL.md`; the rest goes in `resources/`.
+Most context problems come from putting knowledge at the wrong level: everything in `AGENTS.md`, so each session starts buried in detail, or one giant skill that loads a manual for a one-line change. Sort each piece of knowledge with these questions:
+
+1. **Does the agent need it for every task?** It goes in `AGENTS.md`.
+2. **Is it knowledge about your project or business?** It goes in a doc under `docs/`, indexed from `AGENTS.md`.
+3. **Is it a workflow that's only sometimes relevant?** It becomes a skill.
+4. **Within a doc or skill, what's needed every time, and what's optional detail?** Keep the first in the main file and split the rest into linked files.
 
 Here's how Larkspur sorts its context:
 
 | Knowledge | Where it goes | Why there |
 | --- | --- | --- |
-| This quarter's OKRs: repeat-purchase rate and footwear return rate | Instructions | Every analysis should be framed against them |
+| This quarter's OKRs: repeat-purchase rate and footwear return rate | `AGENTS.md` | Every analysis should be framed against them |
 | Run dbt as `uv run dbt`, never a global install | `AGENTS.md` | Every dbt task needs it, and the wrong dbt fails in confusing ways |
-| Lightdash config lives only on marts | `AGENTS.md` | Any YAML edit can break it |
-| Larkspur's Python conventions for analysis | `SKILL.md` in a `python-analysis` skill | Lightdash agents only need them when a thread uses a Python step |
+| How returns and exchanges are modeled | `docs/returns.md` | Project knowledge, needed only when work touches returns |
+| The steps to add a usage mart | An `add-usage-mart` skill | A checklist for one recurring task |
+| Larkspur's Python conventions for analysis | `SKILL.md` in a `python-analysis` Lightdash agent skill | Lightdash agents only need them when a thread uses a Python step |
 | How the team uses Polars | `resources/polars.md` in that skill | Needed only when a Python step uses Polars |
-| The steps to add a new usage mart | An `add-usage-mart` skill | A checklist for one recurring task |
 | What `net_revenue` excludes | The metric's [`description`](/semantic-layer/writing-descriptions) | It's what the data means, so it belongs in the semantic layer |
 
-The Polars row is the three questions working together. [Python steps](/agents/fusion-queries) in Lightdash agent threads come with Polars installed, but most threads never use Python, and many Python steps don't use Polars. The skill's description makes it load only for Python work, and the index in `SKILL.md` makes the Polars detail load only when it's relevant.
+The Polars rows show the layers working together. [Python steps](/agents/fusion-queries) in Lightdash agent threads come with Polars installed, but most threads never use Python, and many Python steps don't use Polars. The skill's description makes it load only for Python work, and the Polars file loads only when it's relevant.
 
-The last row is the boundary across all three questions. What a metric or dimension *means* belongs in the semantic layer, where people, coding agents, and Lightdash agents all read it. Don't copy those definitions into instructions or skills. For the full list of places Lightdash agent guidance can live, see [choose where guidance belongs](/agents/effective-analytics-with-agents#choose-where-guidance-belongs).
-
-## Build on Lightdash's skills
-
-Treat the Lightdash skills as vendored: use them, don't edit them. `lightdash install-skills` replaces each Lightdash skill folder when it updates, so any change you make inside one is lost. Put your additions in your own instructions and skills instead:
-
-- Write house rules that refine Lightdash's defaults in `AGENTS.md`, such as "Group every field except the ten most-used".
-- Name the Lightdash skill when your own skill depends on it, such as "Follow `developing-in-lightdash` for chart YAML", instead of copying its content.
-- Give your skills names that won't collide with Lightdash's.
-
-Lightdash skills sit beside skills from other vendors, such as dbt or dlt, without conflict.
-
-<Tip>
-  If you already manage skills with `npx skills` or `gh skill`, point it at `lightdash/lightdash`. Your agent finds skills installed that way the same as ones from `lightdash install-skills`.
-</Tip>
-
-## Write context that changes behavior
-
-Every line of context costs attention in every session that loads it. Hold each line to one test: if the agent would act the same without it, delete it.
-
-- **Write rules, not background.** "Run `lightdash preview` before any `lightdash deploy`" changes what the agent does. A paragraph on why previews exist doesn't.
-- **Point to docs instead of copying them.** An index line such as "`docs/returns.md`: how returns and exchanges are modeled; read before changing `fct_returns`" costs one line until the agent needs the detail.
-- **Label what's settled.** If your `docs/` holds old investigations next to current specs, say which is which, so the agent doesn't treat a dated finding as a requirement.
-- **Make descriptions say when.** A skill's description is how the agent decides to open it. "Use when a Lightdash agent thread runs a Python step" works; "Python helpers" doesn't.
-- **Keep one workflow per skill.** If two halves of a skill never load together, split them.
-- **Describe how things work today.** Context that narrates what changed sends the agent after code that no longer exists.
+The last row is the boundary across all of these. What a metric or dimension *means* belongs in the semantic layer, where people, coding agents, and Lightdash agents all read it. For the full list of places Lightdash agent guidance can live, see [choose where guidance belongs](/agents/effective-analytics-with-agents#choose-where-guidance-belongs).
 
 A short `AGENTS.md` for Larkspur might look like this:
 
@@ -115,31 +92,52 @@ dbt project on Snowflake behind Larkspur's Lightdash instance.
 
 ## Docs
 
-- `docs/returns.md`: how returns and exchanges are modeled. Read before changing `fct_returns`.
+- [Returns](docs/returns.md): how returns and exchanges are modeled. Read before changing `fct_returns`.
+- [Customers](docs/customers.md): how guest checkouts merge into customer records.
 ```
 
-## Organize context across repositories
+## Treat context like code: keep it DRY
 
-- **One instructions file per repository.** Add a nested `AGENTS.md` for a part of the repository with its own toolchain, such as an ingestion folder, so its rules load only when the agent works there.
-- **One home per skill.** Keep each skill in one directory and install or link it for every agent your team uses, rather than maintaining copies for each tool.
-- **Name the owner of shared definitions.** When two repositories define the same business term, say in each one's instructions which repository is canonical. Most coding agents let you add a related repository to a session as an extra directory, so the agent can check the source.
+Keep your context DRY (don't repeat yourself): each fact lives in one file, and everything else links to it. Copies drift apart, and an agent that finds two versions of a rule follows whichever it read last.
+
+- **Build on Lightdash's skills; don't edit them.** `lightdash install-skills` replaces each Lightdash skill folder when it updates, so changes inside one are lost. Put house rules in your own `AGENTS.md` or skills, refer to the Lightdash skill by name, such as "Follow `developing-in-lightdash` for chart YAML", and give your skills names that won't collide with Lightdash's.
+- **Keep one copy of each skill.** Store each skill in one directory and install or link it for every agent your team uses, rather than keeping a copy per tool. Lightdash skills sit beside skills from other vendors, such as dbt or dlt, without conflict.
+- **Link to docs instead of restating them.** That includes Lightdash's docs: your context should hold only what's specific to your project.
+- **Name the owner of shared definitions.** When two repositories describe the same business term, say in each `AGENTS.md` which one is canonical. Most coding agents let you add a related repository to a session as an extra directory, so the agent can check the source.
+
+<Tip>
+  If you already manage skills with `npx skills` or `gh skill`, point it at `lightdash/lightdash`. Your agent finds skills installed that way the same as ones from `lightdash install-skills`.
+</Tip>
 
 A Larkspur checkout ends up like this:
 
 ```text
 larkspur-analytics/
 ├── AGENTS.md
+├── docs/
+│   ├── returns.md
+│   └── customers.md
 ├── .claude/skills/
 │   ├── developing-in-lightdash/      installed by lightdash install-skills
 │   ├── add-usage-mart/
-│   └── capture-session-learnings/
+│   ├── capture-session-learnings/
+│   └── prune-project-context/
 ├── lightdash/skills/
 │   └── python-analysis/              a Lightdash agent skill, managed as code
 │       ├── SKILL.md
 │       └── resources/polars.md
-├── docs/
 └── models/
 ```
+
+## Write context that changes behavior
+
+Every line of context costs attention in every session that loads it. Hold each line to one test: if the agent would act the same without it, delete it.
+
+- **Write rules, not background.** "Run `lightdash preview` before any `lightdash deploy`" changes what the agent does. A paragraph on why previews exist doesn't.
+- **Label what's settled.** If `docs/` holds old investigations next to current specs, say which is which, so the agent doesn't treat a dated finding as a requirement.
+- **Describe how things work today.** Context that narrates what changed sends the agent after code that no longer exists.
+
+For writing skills themselves, including descriptions that say when to use them, see [write effective skills](/agents/custom-agent-skills#write-effective-skills).
 
 ## Keep context current
 
@@ -157,29 +155,32 @@ description: Turn what this session learned into small edits to project context.
 
 1. List what you had to discover, retry, or be corrected on in this session.
 2. Drop anything a linter, test, or existing doc already covers.
-3. Pick a home for each remaining item: `AGENTS.md` if every task needs it, an existing skill or resource file if one covers the topic, or a semantic-layer `description` or `ai_hint` if it's about what the data means.
+3. Pick a home for each remaining item: `AGENTS.md` if every task needs it, a doc in `docs/` if it's project or business knowledge, an existing skill if it's part of a workflow, or a semantic-layer `description` or `ai_hint` if it's about what the data means.
 4. Propose each change as a short diff, and apply only the ones the user approves.
 5. Prefer editing or deleting an existing line over adding a new one.
 ```
 
 ### Prune on a schedule
 
-Review your context every few weeks, and whenever an agent repeats a mistake your context should have prevented. Delete rules that a linter or test now enforces, rules that contradict each other, and paths that no longer exist.
+Review your context every few weeks, and whenever an agent repeats a mistake your context should have prevented. A pruning skill checks your context against what agents actually did and against the sources it describes:
 
-### Update Lightdash's skills with the CLI
+```markdown
+---
+name: prune-project-context
+description: Find stale, unused, or wrong project context and propose removals and updates. Use for a scheduled context review, or when an agent followed a rule that no longer holds.
+---
 
-The Lightdash skills are versioned with the CLI. `lightdash --version` tells you when the installed skills are outdated and which command updates them; see [keeping skills updated](/workflow/install-agent-skills#keeping-skills-updated).
+1. Read the recent agent session transcripts for this repository. Note context the agent loaded but never used, rules a person corrected, and docs the agent looked for and didn't find.
+2. Check each rule in `AGENTS.md`, `docs/`, and the skills directory against its source:
+   - Models, paths, and commands against this repository.
+   - Business terms, OKRs, and team ownership against the handbook in `../larkspur-handbook`.
+   - Order, product, and returns behavior against the store code in `../larkspur-storefront`.
+3. Flag rules that a linter, test, or CI check already enforces, and rules that contradict each other.
+4. Propose each removal or update as a short diff with its evidence, and apply only the ones the user approves.
+```
+
+To keep Lightdash's own skills current, see [keeping skills updated](/workflow/install-agent-skills#keeping-skills-updated).
 
 ### Test changes to context
 
-After changing instructions or a skill, rerun a few tasks the change should affect and compare the results. For Lightdash agents, run an [evaluation suite](/agents/create-evaluation-suites) built from real threads.
-
-## Common mistakes
-
-| Mistake | What goes wrong | Instead |
-| --- | --- | --- |
-| Restating Lightdash docs in your instructions | Your copy goes stale when Lightdash ships changes | Rely on the Lightdash skills and add only your house rules |
-| Defining metrics in instructions or skills | Lightdash agents and people never see the definition, and copies disagree | Put meaning in the semantic layer's `description` and `ai_hint` |
-| One large skill for everything | The agent loads a manual for every small task | Split by workflow, and move detail into `resources/` |
-| Vague skill descriptions | The agent opens the skill at the wrong times, or never | Say what the skill does and when to use it |
-| Editing an installed Lightdash skill | The next update deletes your changes | Add your rules in your own instructions or skills |
+After changing instructions, a doc, or a skill, rerun a few tasks the change should affect and compare the results. For Lightdash agents, run an [evaluation suite](/agents/create-evaluation-suites) built from real threads.
