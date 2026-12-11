@@ -200,6 +200,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Invite your team","href":"/workspace-admin/invite-new-users","parents":["Workspace admin","Access and permissions"]},
 {"title":"Roles and permissions","href":"/workspace-admin/roles","parents":["Workspace admin","Access and permissions"]},
 {"title":"Warehouse credentials","href":"/workspace-admin/warehouse-credentials","parents":["Workspace admin","Access and permissions"]},
+{"title":"Agent, MCP and SQL access","href":"/workspace-admin/controlling-agent-mcp-and-sql-access","parents":["Workspace admin","Access and permissions"]},
 {"title":"Direct access","href":"/workspace-admin/direct-access","parents":["Workspace admin","Access and permissions"]},
 {"title":"Custom Roles","href":"/workspace-admin/custom-roles","parents":["Workspace admin","Access and permissions"]},
 {"title":"Groups","href":"/workspace-admin/manage-groups","parents":["Workspace admin","Access and permissions"]},
