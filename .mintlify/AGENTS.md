@@ -105,7 +105,7 @@ Mintlify build validation alone does not check the repository's IA annotations o
 
 ### Hidden pages
 
-Pages meant to be fetched by URL rather than browsed declare `hidden: true` in frontmatter instead of a nav entry — the validator exempts them from nav reachability, and `seo.indexing: "all"` in `docs.json` keeps them in `llms.txt` and the `.md` export. `start.mdx` (the agent endpoint behind the homepage copy-prompt button) is the one such page; don't add it to nav.
+Pages meant to be fetched by URL rather than browsed declare `hidden: true` in frontmatter instead of a nav entry — the validator exempts them from nav reachability, and `seo.indexing: "all"` in `docs.json` keeps them in `llms.txt` and the `.md` export. Agent endpoints are hidden pages that a `CopyPromptButton` prompt points at: `start.mdx` behind the homepage button, and `workflow/project-context-interview.mdx` with its `workflow/project-context-templates.mdx` behind the button on the project context guide. Don't add them to nav.
 
 ## Reference docs
 
