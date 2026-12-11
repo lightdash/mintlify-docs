@@ -220,6 +220,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Usage analytics project","href":"/workspace-admin/usage-analytics-project","parents":["Workspace admin","Monitoring and limits"]},
 {"title":"Project compilation history","href":"/workspace-admin/project-compilation-history","parents":["Workspace admin","Monitoring and limits"]},
 {"title":"Export limits","href":"/workspace-admin/export-limits","parents":["Workspace admin","Monitoring and limits"]},
+{"title":"Row limits","href":"/workspace-admin/row-limits","parents":["Workspace admin","Monitoring and limits"]},
 {"title":"Instance health","href":"/workspace-admin/instance-health","parents":["Workspace admin","Monitoring and limits"]},
 {"title":"Personal settings","href":"/personal-settings","parents":[]},
 {"title":"Access tokens","href":"/personal-settings/create-personal-tokens","parents":["Personal settings"]},
