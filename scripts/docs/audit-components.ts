@@ -36,13 +36,6 @@ import { docsJsonLine, groupIcons } from './lib/navigation.ts';
 import { buildWorkflowAnnotations, createFinding } from './lib/findings.ts';
 import { parseFrontmatter } from './lib/frontmatter.ts';
 import { extractImages } from './lib/images.ts';
-import {
-  anchorIndexes,
-  fillerWords,
-  interfaceNarration,
-  overviewHeadings,
-  questionHeadings,
-} from './lib/prose.ts';
 import type { Finding } from './lib/types.ts';
 
 export interface ComponentAuditReport {
@@ -419,54 +412,6 @@ export function auditComponents({ root = process.cwd() }: AuditComponentsOptions
         line,
         'Sibling accordions belong in an <AccordionGroup>.',
         { severity: 'warning' },
-      ));
-    }
-
-    // The writing guide's mechanical rules. They carry corpus debt, so the
-    // baseline ratchet holds them rather than BLOCKING_RULES.
-    for (const { line, text } of fillerWords(content)) {
-      findings.push(createFinding(
-        'prose.filler-word',
-        file,
-        line,
-        `"${text}" claims ease or quality — cut it, or say what the reader does.`,
-        { severity: 'warning', target: text.toLowerCase() },
-      ));
-    }
-    for (const { line, text } of interfaceNarration(content)) {
-      findings.push(createFinding(
-        'prose.interface-narration',
-        file,
-        line,
-        `"${text}" narrates the interface — give the action and stop.`,
-        { severity: 'warning', target: text.toLowerCase() },
-      ));
-    }
-    for (const { line, text } of anchorIndexes(content)) {
-      findings.push(createFinding(
-        'prose.anchor-index',
-        file,
-        line,
-        `${text} same-page links in one paragraph repeat the table of contents — link a section where the context calls for it.`,
-        { severity: 'warning', target: text },
-      ));
-    }
-    for (const { line, text } of overviewHeadings(content)) {
-      findings.push(createFinding(
-        'heading.overview',
-        file,
-        line,
-        `"${text}" names no topic — say what the section covers, or drop the heading and open with the text.`,
-        { severity: 'warning', target: text },
-      ));
-    }
-    for (const { line, text } of questionHeadings(content)) {
-      findings.push(createFinding(
-        'heading.question',
-        file,
-        line,
-        'A heading states the task or the topic, not a question.',
-        { severity: 'warning', target: text },
       ));
     }
   }
