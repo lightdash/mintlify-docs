@@ -1,0 +1,122 @@
+---
+title: "Data freshness"
+description: "Keep dashboards fast and current with results caching, cache clears, and pre-aggregates"
+doc-type: guide
+---
+
+import { FeatureBadge } from '/snippets/feature-badge.jsx';
+
+A dashboard loads fast when Lightdash reuses an earlier result, and shows current data when it queries your warehouse again. The setup you choose decides how old the numbers on a dashboard can be and how many queries each view sends to your warehouse.
+
+- **No caching:** every query runs on your warehouse.
+- **Results caching:** Lightdash reuses a query's result until the result expires.
+- **Results caching, cleared after each load:** Lightdash reuses results until your data changes.
+- **Pre-aggregates:** Lightdash answers matching queries from summaries it builds on a schedule.
+
+## Choose a setup
+
+Answer these questions in order and use the first setup that fits:
+
+1. **Do people act on rows that arrived in the last few minutes?** Stay with [no caching](#no-caching) and let viewers refresh.
+2. **Does your data change on a schedule, or at the end of a pipeline you control?** Turn on results caching and [clear it after each load](#clear-the-cache-after-each-load). Most projects belong here.
+3. **Does your data change at times you can't predict?** Use [results caching](#results-caching) and set the cache duration to the oldest data you can accept.
+
+Then check two things that apply to any of them:
+
+- **Are your most-viewed dashboards still slow on the first open, or expensive to run?** Add [pre-aggregates](#pre-aggregates) for those dashboards and keep results caching on for everything else.
+- **Does each person query with their own warehouse account?** Read [personal warehouse credentials](#personal-warehouse-credentials) before you rely on either.
+
+## No caching
+
+Every tile queries your warehouse each time someone opens or refreshes a dashboard. Every project starts this way: results caching is off until a project admin turns it on.
+
+Choose it when the data changes all day and people act on the newest rows, such as an operations or support queue.
+
+What to expect:
+
+- Dashboard speed and cost depend on your warehouse. A dashboard sends one query per tile when it opens, so [model for query performance](/semantic-layer/modeling-strategies#optimizing-query-performance-and-warehouse-costs) first.
+- To keep an open dashboard current, viewers pick an [auto-refresh interval](/explore/dashboards/interact#refresh-the-dashboard). Each viewer with auto-refresh on sends their own queries.
+- Embedded dashboards have no Refresh button. In a React SDK embed, your app can refresh the dashboard on a timer by changing [`refreshKey`](/embed/react-sdk#refresh-the-dashboard-in-place).
+- Caching is set for a whole project, not for one dashboard. If only a few dashboards need live data, turn caching on anyway: the dashboard **Refresh** button and auto-refresh skip the cache, so viewers of those dashboards still get current results when they ask for them.
+
+## Results caching
+
+<FeatureBadge label="Enterprise" />
+
+Lightdash stores the result of each query and returns it to anyone in the project who runs the same query, until the result expires.
+
+Choose it when many people open the same dashboards and the data behind them changes a few times a day at most.
+
+To set it up, a project admin [turns on results caching and sets the cache duration](/semantic-layer/caching#cache-duration-per-project) for the project. The duration is the oldest a cached result can get.
+
+What to expect:
+
+- The first run of each query still goes to your warehouse. A different filter value, limit, or [user attribute value](/semantic-layer/caching#cache-mechanism) makes a different query with its own cached result.
+- Each result [expires](/semantic-layer/caching#cache-expiry-and-invalidation) a set time after it was cached, not at a time of day. With a 24-hour duration, a tile first loaded at 2 PM is served until 2 PM the next day, even if your load finished at 6 AM. One dashboard can show tiles cached before a load beside tiles cached after it.
+- The dashboard header shows the time of its oldest cached result. The **Refresh** button re-runs every tile on your warehouse and replaces the cached results for everyone. Reloading the browser page doesn't.
+- [Scheduled deliveries and Google Sheets syncs](/semantic-layer/caching#scope-of-the-cache) run fresh queries unless you turn on **Use cached results when available** on each one.
+- Embedded dashboards read the same cache and have no Refresh button, so the cache duration and your clears decide how old embedded data can be.
+- Queries you run while building in Explore or editing a chart always go to your warehouse.
+
+If you can't tie a clear to your loads, the cache duration is your only control. Set it to the oldest data you can accept. The [estimate under the setting](/semantic-layer/caching#cache-duration-per-project) shows what a longer duration would save.
+
+## Clear the cache after each load
+
+Expiry goes by a result's age, so it can't tell when your data changed. A clear can: after it, the next run of each query goes to your warehouse and caches the new result.
+
+Choose it whenever your data changes on a schedule or at the end of a pipeline you control. Prefer it to tuning the cache duration, which either leaves old tiles on screen after a load or expires results that are still correct.
+
+With clears in place, set the [cache duration](/semantic-layer/caching#cache-duration-per-project) a little longer than the gap between loads, such as 26 hours (1,560 minutes) for a nightly load. Results then last until the next clear, even when a load runs late.
+
+Clear in one of two ways:
+
+- **From your pipeline.** Add a last task that [calls an invalidation endpoint](/semantic-layer/caching#clear-cached-results-from-a-data-pipeline). The clear happens when the load finishes, however long the load took. When a load changes only some tables, clear only the explores that read them and keep everything else cached.
+- **On a schedule.** Turn on [scheduled clearing](/semantic-layer/caching#clear-cached-results-on-a-schedule) and pick an hour by which the load has always finished. It needs no pipeline changes, but it clears the whole project at that hour whether or not the load ran.
+
+### Order the steps of a nightly load
+
+1. **Load the data.** Run your dbt build or load as usual.
+2. **Rebuild pre-aggregates,** if you have any. Set each one's [`refresh.cron`](/semantic-layer/pre-aggregates#scheduling-refreshes) to a time after the load, or call [Refresh project pre-aggregates](/api-reference/projects/refresh-project-pre-aggregates) from the pipeline. Give the rebuild time to finish before the next step, because a result cached before the rebuild is served until it expires or you clear it.
+3. **Clear the cache** from the pipeline or on a schedule.
+4. **Run your busiest dashboards,** if the first viewer of the day shouldn't wait for the warehouse. See [Run dashboards ahead of the first viewer](#run-dashboards-ahead-of-the-first-viewer).
+5. **Send scheduled deliveries.** Schedule morning deliveries for after the clear. On deliveries that repeat queries the dashboards or other deliveries already ran, turn on **Use cached results when available**.
+
+If a load fails and your pipeline skips the clear, people keep seeing the previous load's results until they expire.
+
+### Run dashboards ahead of the first viewer
+
+After a clear, the first person to open each dashboard waits for the warehouse. A pipeline task can run those queries first with a [personal access token](/personal-settings/create-personal-tokens):
+
+1. List the dashboard's chart tiles with [Get dashboard](/api-reference/v2/get-dashboard). Read the list on every run, so the task picks up tiles added since the last one.
+2. For each chart tile, call [Execute dashboard chart](/api-reference/v2/execute-dashboard-chart) with the `dashboardUuid`, the tile's `uuid` as `tileUuid`, its `savedChartUuid` as `chartUuid`, the dashboard's `filters` as `dashboardFilters`, and an empty `dashboardSorts` list.
+
+For a dashboard with no filters, [Execute saved chart](/api-reference/v2/execute-saved-chart) with each `chartUuid` is enough.
+
+A viewer gets these results only when their dashboard sends the same query. The task helps people who open the dashboard with its saved filters, and doesn't help once someone changes a filter.
+
+## Pre-aggregates
+
+<FeatureBadge label="Enterprise" />
+
+Lightdash builds a summary of your data on a schedule and answers matching queries from it without querying your warehouse. That includes the first run of a query, and new filter values on the dimensions the summary includes.
+
+Choose them when a few dashboards account for most of your views or warehouse time, and their metrics are [types a summary can serve](/semantic-layer/pre-aggregates#supported-metric-types), such as sums, counts, and averages. Start with results caching, and add a pre-aggregate when a dashboard is still too slow on the first open after each clear. [Results caching vs pre-aggregates](/semantic-layer/caching#results-caching-vs-pre-aggregates) compares the two feature by feature.
+
+To set them up, [define them in your dbt YAML](/semantic-layer/pre-aggregates#defining-pre-aggregates). Pre-aggregates have to be [turned on for your organization or instance](/semantic-layer/pre-aggregates) first.
+
+What to expect:
+
+- A pre-aggregate is as old as its last rebuild. Give each one a [`refresh.cron`](/semantic-layer/pre-aggregates#scheduling-refreshes) that runs after your load. One with no schedule serves the same data until you rebuild it or change its definition.
+- The dashboard **Refresh** button and cache clears don't rebuild a pre-aggregate. They run the query against the same summary again, so the numbers stay the same until the next rebuild. To rebuild on demand, use the [monitoring page or the dashboard menu](/semantic-layer/pre-aggregates/monitoring).
+- Only queries a pre-aggregate [covers](/semantic-layer/pre-aggregates#query-matching) are served from it. The rest run on your warehouse and are cached like any other query. The [dashboard audit](/semantic-layer/pre-aggregates/monitoring#dashboard-pre-aggregate-view) shows which tiles hit and which miss.
+- Build each pre-aggregate for specific dashboards, with only the dimensions their tiles and filters use. Fewer dimensions means fewer rows, a quicker rebuild, and quicker queries.
+- Pre-aggregates don't suit data people need within minutes of it arriving. Leave those dashboards on warehouse queries.
+
+## Personal warehouse credentials
+
+When a project [requires personal credentials](/workspace-admin/warehouse-credentials#required-personal-credentials), caching and pre-aggregates behave differently:
+
+- **Results caching** [stores results per person](/semantic-layer/caching#user-level-caching). One person's query doesn't speed up anyone else's, and a pipeline task can't run a dashboard ahead of other viewers. The cache duration and clears work the same.
+- **Pre-aggregates** [ignore personal credentials](/semantic-layer/pre-aggregates#not-supported) and return the same shared rows to everyone. Keep explores with restricted data out of `pre_aggregates`.
+
+With required credentials, results caching only speeds up a person's own repeat views. For data that every project member is allowed to see, a pre-aggregate is the way to make a dashboard fast for everyone.
