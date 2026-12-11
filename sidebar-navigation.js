@@ -204,6 +204,7 @@ window.lightdashSidebarNavigation = [
 {"title":"Custom Roles","href":"/workspace-admin/custom-roles","parents":["Workspace admin","Access and permissions"]},
 {"title":"Groups","href":"/workspace-admin/manage-groups","parents":["Workspace admin","Access and permissions"]},
 {"title":"User attributes","href":"/workspace-admin/user-attributes","parents":["Workspace admin","Access and permissions"]},
+{"title":"Sharing with external audiences","href":"/workspace-admin/sharing-with-external-audiences","parents":["Workspace admin","Access and permissions"]},
 {"title":"Service accounts","href":"/workspace-admin/service-accounts","parents":["Workspace admin","Access and permissions"]},
 {"title":"SSO","href":"/workspace-admin/sso","parents":["Workspace admin"]},
 {"title":"SSO setup","href":"/workspace-admin/sso/setup","parents":["Workspace admin","SSO"]},
