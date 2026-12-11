@@ -211,6 +211,7 @@ window.lightdashSidebarNavigation = [
 {"title":"SCIM Integration","href":"/workspace-admin/sso/scim","parents":["Workspace admin","SSO"]},
 {"title":"Managing your organization","href":"/workspace-admin/manage-your-organization","parents":["Workspace admin","Organization settings"]},
 {"title":"Creating multiple projects","href":"/workspace-admin/manage-projects","parents":["Workspace admin","Organization settings"]},
+{"title":"One project or many","href":"/workspace-admin/one-project-or-many","parents":["Workspace admin","Organization settings"]},
 {"title":"AI settings","href":"/workspace-admin/ai-settings","parents":["Workspace admin","Organization settings"]},
 {"title":"Color palettes","href":"/workspace-admin/appearance","parents":["Workspace admin","Organization settings"]},
 {"title":"Custom email domain","href":"/workspace-admin/set-up-custom-email-domain","parents":["Workspace admin","Organization settings"]},
