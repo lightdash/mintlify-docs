@@ -57,12 +57,32 @@
 }
 
 /*
- * Freeze the first column of wide comparison tables (e.g. the roles &
- * permissions matrix on /workspace-admin/roles) so row labels stay
- * visible when readers scroll horizontally to see the right-most columns.
+ * Table sizing. A Markdown table takes no props, so a wrapper <div> picks the
+ * layout. Unwrapped tables keep the theme's layout.
  *
- * Usage: wrap the table in <div className="sticky-first-col">…</div>
+ *   sticky-first-col   The table keeps its natural width and scrolls sideways,
+ *                      with the first column pinned. For many columns.
+ *   table-fit          Every column fits the page: columns shrink to their
+ *                      content and long cells wrap. On a narrow screen it
+ *                      scrolls like sticky-first-col, so pair the two.
+ *   table-gridlines    Lines under every row and between every column.
+ *
+ * Two custom properties on the wrapper adjust the defaults:
+ *
+ *   --table-col-max    The widest a scrolling column gets before it wraps.
+ *                      Default: half the page, and never under 14rem.
+ *   --table-first-col  A fixed width for the pinned first column.
+ *
+ * Usage: <div className="sticky-first-col table-fit">…</div>
+ *        <div className="sticky-first-col" style={{ '--table-first-col': '12rem' }}>…</div>
  */
+
+.sticky-first-col,
+.table-fit {
+  /* Lets column caps and row lines measure against the page width. */
+  container-type: inline-size;
+  --table-col-max: max(50cqw, 14rem);
+}
 
 .sticky-first-col {
   /* The theme's table scroll area does the scrolling and bleeds into the
@@ -74,26 +94,41 @@
   max-width: 100%;
 }
 
-.sticky-first-col table {
-  /* Force the table to be at least as wide as its natural content so it
-     scrolls horizontally inside the wrapper rather than squeezing. */
+.sticky-first-col table,
+.table-fit table {
+  /* The table takes its natural width and scrolls sideways inside the
+     wrapper once it's wider than the page. */
   width: max-content;
   min-width: 100%;
+}
+
+.sticky-first-col table {
   border-collapse: separate;
   border-spacing: 0;
 }
 
-/* Give the first column a comfortable, predictable width so long labels
-   like "Manage Organization Warehouse Credentials" have room to sit on
-   one or two lines without being clipped. */
+/* Columns are as wide as their content, up to the cap, then they wrap. The
+   theme's 150px floor per cell is dropped so a column of glyphs or numbers
+   doesn't take the room of a column of prose. */
+.sticky-first-col table th,
+.sticky-first-col table td,
+.table-fit table th,
+.table-fit table td {
+  min-width: 0;
+  max-width: var(--table-col-max);
+}
+
+/* The pinned column is 260–320px unless the wrapper sets --table-first-col,
+   which fixes it to that width. */
 .sticky-first-col table th:first-child,
 .sticky-first-col table td:first-child {
   position: sticky;
   /* Pin at the wrapper's visible edge, inside the clipped bleed. */
   left: var(--page-padding, 0px);
   z-index: 1;
-  min-width: 260px;
-  max-width: 320px;
+  width: var(--table-first-col, auto);
+  min-width: var(--table-first-col, min(260px, 45cqw));
+  max-width: var(--table-first-col, min(320px, 55cqw));
   white-space: normal;
   /* Solid, opaque background so the scrolling columns don't show through
      the pinned column. Match the page background in each theme. */
@@ -105,6 +140,13 @@
 /* Header cells sit above body cells so the top-left corner stays clean. */
 .sticky-first-col table thead th:first-child {
   z-index: 2;
+}
+
+/* The theme lifts links with their own z-index. Each scrolling cell keeps
+   its links in its own layer so they pass under the pinned column. */
+.sticky-first-col table th:not(:first-child),
+.sticky-first-col table td:not(:first-child) {
+  isolation: isolate;
 }
 
 /* Dark mode — Mintlify toggles a `dark` class on <html>. */
@@ -158,10 +200,6 @@ html.dark .table-gridlines {
  * wrapper's width. The cells keep a transparent bottom border as the line's
  * slot, and column lines stop above it so the two never overlap.
  */
-.sticky-first-col.table-gridlines {
-  container-type: inline-size;
-}
-
 .sticky-first-col.table-gridlines table th,
 .sticky-first-col.table-gridlines table td {
   border-bottom-color: transparent;
@@ -188,6 +226,30 @@ html.dark .table-gridlines {
 .sticky-first-col.table-gridlines table th:nth-child(n + 3),
 .sticky-first-col.table-gridlines table td:nth-child(n + 3) {
   background: linear-gradient(var(--table-line), var(--table-line)) left / 1px 100% no-repeat padding-box;
+}
+
+/*
+ * table-fit: the table is exactly as wide as the page. Short columns shrink
+ * to their content, the first column stays on one line, and the rest wrap.
+ * Below 36rem of page width there's no room to do that legibly, so the table
+ * falls back to its natural width and scrolls.
+ */
+@container (min-width: 36rem) {
+  .table-fit table {
+    width: 100%;
+  }
+
+  .table-fit table th,
+  .table-fit table td {
+    max-width: none;
+  }
+
+  .table-fit table th:first-child,
+  .table-fit table td:first-child {
+    min-width: var(--table-first-col, 0);
+    max-width: var(--table-first-col, none);
+    white-space: nowrap;
+  }
 }
 
 .agent-identity-support table {
