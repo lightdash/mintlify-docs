@@ -109,7 +109,7 @@ description: "Rolling windows calculate metrics like rolling averages using the 
 - **`caption` when the image needs naming** — when the surrounding prose doesn't already say what the reader is looking at, or when the image is far enough from its sentence to lose the connection. A caption that repeats the sentence above it is noise; skip it.
 - **Videos are iframes in a Frame**, sized `width="100%" height="420"`. The `<Video>` component doesn't exist; `<video>` is for files we host, which we don't.
 
-## Alternatives: Code groups, tabs, and accordions
+## Alternatives: code groups, tabs, and accordions
 
 Three ways to show more than one path. They are not interchangeable.
 

@@ -145,7 +145,7 @@ More instructions...
 
 1. **Create a folder matching your page**:
 
-   ```text
+   ```
    explore/my-new-feature.mdx
    images/explore/my-new-feature/
    ```
@@ -366,7 +366,6 @@ GROUP BY user_id
 #### Links
 
 - Use descriptive link text: [create a new dashboard](/explore/dashboards)
-<!-- rumdl-disable-next-line MD059 -->
 - Not: Click [here](/explore/dashboards)
 
 #### Lists
