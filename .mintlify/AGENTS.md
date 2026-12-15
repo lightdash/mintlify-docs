@@ -102,7 +102,7 @@ Start `mint dev --port 3333` **once** in the background and reuse it for the who
 
 Use the named tasks in `mise.toml` and `package.json` instead of invoking tools directly. Run from the repository root:
 
-- `mise run lint` runs every check in `hk.pkl` on the files your branch changes: Markdown structure with rumdl (`.rumdl.toml`), the writing rules above with Vale (`styles/Lightdash/`), `validate:docs`, the component baseline, and the utility tests when tooling changes. `mise run fix` applies rumdl's safe fixes, and `mise run lint:all` checks the whole site.
+- `mise run lint` runs every check in `hk.pkl` on the files your branch changes: Markdown structure with rumdl (`.rumdl.toml`), the writing rules above with Vale (`styles/Lightdash/`), `validate:docs`, the component baseline, and the utility tests when tooling changes. `mise run fix` applies rumdl's safe fixes, and `mise run lint:all` checks the whole site. `mise run ci` runs everything the Validate documentation workflow runs on a pull request, including the site-wide link check.
 - Heading case is never fixed automatically, because a lowercased product name is a new error. When the rule lowercases a product name, add it to `ignore-words` in `.rumdl.toml`.
 - For a correct exception to a Vale rule, such as a quoted prompt in British spelling, wrap the lines in `{/* vale Lightdash.USSpelling = NO */}` and `{/* vale Lightdash.USSpelling = YES */}`, placed outside JSX components.
 - `aube run validate:docs -- --changed-files <file-list>` also checks redirects for deleted paths, which `mise run lint` can't pass it. The file list contains one changed path per line, including deleted paths; omit `--changed-files <file-list>` for a full-site audit.

@@ -75,6 +75,26 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: git diff --name-only --diff-filter=ACMRD "$BASE_SHA...$HEAD_SHA" > changed-files.txt
 
+      - name: Lint Markdown and prose
+        id: lint
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set +e
+          hk check --from-ref "$BASE_SHA" --to-ref "$HEAD_SHA" --step rumdl --step vale
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Annotate Markdown and prose findings
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          mapfile -t pages < <(grep -E '\.mdx?$' changed-files.txt | while read -r file; do [[ -f "$file" ]] && echo "$file"; done)
+          if [[ ${#pages[@]} -eq 0 ]]; then exit 0; fi
+          rumdl check --output-format github "${pages[@]}" || true
+          vale --output=JSON "${pages[@]}" \
+            | jq -r 'to_entries[] | .key as $file | .value[] | "::warning file=\($file),line=\(.Line),col=\(.Span[0]),title=\(.Check)::\(.Message)"' || true
+
       - name: Run documentation validator
         id: validation
         env:
@@ -207,9 +227,11 @@ jobs:
           EXIT_CODE: ${{ steps.validation.outputs.exit_code }}
           INTERNAL_LINK_EXIT_CODE: ${{ steps.internal-links.outputs.exit_code }}
           COMPONENT_EXIT_CODE: ${{ steps.components.outputs.exit_code }}
+          LINT_EXIT_CODE: ${{ steps.lint.outputs.exit_code || '0' }}
         run: |
           if [[ "${EXIT_CODE:-2}" != '0' ]]; then exit "${EXIT_CODE:-2}"; fi
           if [[ "${INTERNAL_LINK_EXIT_CODE:-2}" != '0' ]]; then exit "${INTERNAL_LINK_EXIT_CODE:-2}"; fi
+          if [[ "${LINT_EXIT_CODE}" != '0' ]]; then exit "${LINT_EXIT_CODE}"; fi
           exit "${COMPONENT_EXIT_CODE:-2}"
 
   external-links:
