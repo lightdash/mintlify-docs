@@ -273,8 +273,7 @@ npm run audit:external-links
 
 #### Automated checks
 
-- **[Validate documentation](.github/workflows/validate-docs.yml)** — Type-checks and tests the utilities, tests the Vale writing rules, validates changed-file documentation rules, checks site-wide links and anchors, and checks for component-rule regressions.
-- **Mintlify Vale check** — Runs the writing rules in `.vale.ini` on the pages a PR adds or changes, and annotates each finding on its line. Findings are warnings.
+- **[Validate documentation](.github/workflows/validate-docs.yml)** — Type-checks and tests the utilities and the Vale writing rules, lints changed files with rumdl and Vale and annotates each finding on its line, validates changed-file documentation rules, checks site-wide links and anchors, and checks for component-rule regressions. `mise run ci` runs the same checks locally.
 - **[Check sidebar navigation index](.github/workflows/sidebar-navigation.yml)** — Checks that `sidebar-navigation.js` matches navigation, page titles, and the API schema. The bot can commit the generated update on same-repository PRs; forks need to run `npm run build:sidebar-navigation` and commit the result.
 - **[Learn walkthrough citations](.github/workflows/learn-walkthroughs.yml)** — Extracts documentation references from current product `main` source and checks their targets against base and head docs. Findings identify the source references, are advisory, and do not block docs merges.
 - **[Audit external links](.github/workflows/validate-docs.yml)** — Runs weekly or manually. Unavailable URLs are advisory; checker execution failures fail the audit.
