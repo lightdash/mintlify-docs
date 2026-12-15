@@ -92,6 +92,7 @@ Treat a reorganization as one change to pages, navigation, redirects, the IA map
 - **Node** is version 24, set in `.nvmrc`. Use any version manager (nvm, mise, fnm); `npm ci` installs the utilities.
 - **Vale, rumdl, hk, and the `mint` CLI** are pinned in `mise.toml`. `mise install` installs them, and `mise.lock` records their checksums. Without mise, install the same versions yourself.
 - **Git hooks** are defined in `hk.pkl`. Its pre-commit hook runs the `mise run lint` checks on staged files with safe fixes applied, and runs only for contributors who have run `hk install`.
+- **CI checks run on every pull request.** A workflow skipped by a `paths:` trigger filter never reports, so a required check would wait on it forever. Scope a check that applies to part of the repository inside the check instead: filter the changed files and succeed fast when nothing applies, as `validate:docs` and `hk check` do.
 - **`flake.nix`** is one contributor's personal Nix shell, not the project toolchain. Don't edit it or add tools to it.
 
 ## Local preview
