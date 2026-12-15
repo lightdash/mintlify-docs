@@ -250,6 +250,10 @@ mise run check
 # Check repository-specific documentation rules
 npm run validate:docs
 
+# Check and fix Markdown structure in the files you changed
+mise run lint:markdown explore/dashboards.mdx
+mise run fix:markdown explore/dashboards.mdx
+
 # Check the writing rules in the pages you changed
 mise run lint:prose explore/dashboards.mdx
 
@@ -265,6 +269,7 @@ npm run audit:external-links
 
 - **`mise run check`** - Type-checks the utilities and runs their tests and the Vale prose-rule tests.
 - **`npm run validate:docs`** - Enforces internal links, image locations, page frontmatter, navigation reachability, and redirect integrity.
+- **`mise run lint:markdown`** - Runs [rumdl](https://rumdl.dev) with `.rumdl.toml` against the files you pass it; `mise run fix:markdown` applies its safe fixes.
 - **`mise run lint:prose`** - Runs the [Vale](https://vale.sh) writing rules in `styles/Lightdash/` against the pages you pass it, or `.` for the whole site.
 - **`mint validate`** - Validates the Mintlify project configuration and content.
 - **`mint broken-links --check-anchors`** - Checks page links and heading anchors.
