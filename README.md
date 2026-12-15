@@ -145,7 +145,7 @@ More instructions...
 
 1. **Create a folder matching your page**:
 
-   ```
+   ```text
    explore/my-new-feature.mdx
    images/explore/my-new-feature/
    ```
@@ -250,12 +250,9 @@ mise run check
 # Check repository-specific documentation rules
 npm run validate:docs
 
-# Check and fix Markdown structure in the files you changed
-mise run lint:markdown explore/dashboards.mdx
-mise run fix:markdown explore/dashboards.mdx
-
-# Check the writing rules in the pages you changed
-mise run lint:prose explore/dashboards.mdx
+# Run every check in hk.pkl on the files your branch changes, after applying safe fixes
+mise run fix
+mise run lint
 
 # Run the Mintlify validation and link checks
 mint validate
@@ -269,8 +266,7 @@ npm run audit:external-links
 
 - **`mise run check`** - Type-checks the utilities and runs their tests and the Vale prose-rule tests.
 - **`npm run validate:docs`** - Enforces internal links, image locations, page frontmatter, navigation reachability, and redirect integrity.
-- **`mise run lint:markdown`** - Runs [rumdl](https://rumdl.dev) with `.rumdl.toml` against the files you pass it; `mise run fix:markdown` applies its safe fixes.
-- **`mise run lint:prose`** - Runs the [Vale](https://vale.sh) writing rules in `styles/Lightdash/` against the pages you pass it, or `.` for the whole site.
+- **`mise run lint`** - Runs the checks in `hk.pkl` on the files your branch changes: [rumdl](https://rumdl.dev) Markdown structure, the [Vale](https://vale.sh) writing rules in `styles/Lightdash/`, `validate:docs`, and the component baseline. `mise run lint:all` checks the whole site, and `mise run fix` applies rumdl's safe fixes.
 - **`mint validate`** - Validates the Mintlify project configuration and content.
 - **`mint broken-links --check-anchors`** - Checks page links and heading anchors.
 - **`npm run audit:external-links`** - Records unavailable third-party links as advisory findings without blocking content changes.
@@ -370,6 +366,7 @@ GROUP BY user_id
 #### Links
 
 - Use descriptive link text: [create a new dashboard](/explore/dashboards)
+<!-- rumdl-disable-next-line MD059 -->
 - Not: Click [here](/explore/dashboards)
 
 #### Lists
