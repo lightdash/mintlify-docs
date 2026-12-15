@@ -6,16 +6,16 @@ Welcome to the Lightdash documentation repository! This repo contains all docume
 
 ### Prerequisites
 
-- Node.js 24+ installed
+- Node.js 24, the version in `.nvmrc`, from any version manager
+- [mise](https://mise.jdx.dev) for the pinned `mint` CLI, Vale, and other lint tools in `mise.toml`
 - Familiarity with Markdown/MDX
-- The [`mint` CLI](https://www.npmjs.com/package/mint) installed globally for local development
 
 ### Preview locally
 
-Install the Mintlify CLI and start its local development server:
+Install the pinned tools, then start Mintlify's local development server:
 
 ```bash
-npm i -g mint@latest
+mise trust && mise install
 mint dev
 ```
 
@@ -244,14 +244,14 @@ Install the repository dependencies, then run the project and Mintlify checks be
 ```bash
 npm ci
 
-# Type-check and test the documentation utilities
-npm run check
+# Type-check and test the documentation utilities and the prose rules
+mise run check
 
 # Check repository-specific documentation rules
 npm run validate:docs
 
-# Check the writing rules in the pages you changed (needs Vale 3.26.0 or later)
-npm run lint:prose -- explore/dashboards.mdx
+# Check the writing rules in the pages you changed
+mise run lint:prose explore/dashboards.mdx
 
 # Run the Mintlify validation and link checks
 mint validate
@@ -263,17 +263,16 @@ npm run audit:external-links
 
 **What these scripts check:**
 
-- **`npm run check`** - Type-checks the utilities and runs their tests.
+- **`mise run check`** - Type-checks the utilities and runs their tests and the Vale prose-rule tests.
 - **`npm run validate:docs`** - Enforces internal links, image locations, page frontmatter, navigation reachability, and redirect integrity.
-- **`npm run lint:prose`** - Runs the [Vale](https://vale.sh) writing rules in `styles/Lightdash/` against the pages you pass it, or `.` for the whole site.
-- **`npm run test:prose`** - Tests the Vale writing rules against fixture prose.
+- **`mise run lint:prose`** - Runs the [Vale](https://vale.sh) writing rules in `styles/Lightdash/` against the pages you pass it, or `.` for the whole site.
 - **`mint validate`** - Validates the Mintlify project configuration and content.
 - **`mint broken-links --check-anchors`** - Checks page links and heading anchors.
 - **`npm run audit:external-links`** - Records unavailable third-party links as advisory findings without blocking content changes.
 
 #### Automated checks
 
-- **[Validate documentation](.github/workflows/validate-docs.yml)** — Type-checks and tests the utilities, validates changed-file documentation rules, checks site-wide links and anchors, and checks for component-rule regressions.
+- **[Validate documentation](.github/workflows/validate-docs.yml)** — Type-checks and tests the utilities, tests the Vale writing rules, validates changed-file documentation rules, checks site-wide links and anchors, and checks for component-rule regressions.
 - **Mintlify Vale check** — Runs the writing rules in `.vale.ini` on the pages a PR adds or changes, and annotates each finding on its line. Findings are warnings.
 - **[Check sidebar navigation index](.github/workflows/sidebar-navigation.yml)** — Checks that `sidebar-navigation.js` matches navigation, page titles, and the API schema. The bot can commit the generated update on same-repository PRs; forks need to run `npm run build:sidebar-navigation` and commit the result.
 - **[Learn walkthrough citations](.github/workflows/learn-walkthroughs.yml)** — Extracts documentation references from current product `main` source and checks their targets against base and head docs. Findings identify the source references, are advisory, and do not block docs merges.
