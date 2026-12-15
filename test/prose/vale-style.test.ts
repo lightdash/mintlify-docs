@@ -131,6 +131,14 @@ test('flags headings that name no topic or ask a question', () => {
   );
 });
 
+test('flags emoji in headings, not in prose', () => {
+  const body = ['## 🚀 Quick start', '', '## ✍️ Contributing', '', '## Create a dashboard', '', 'A rocket 🚀 in prose.'].join('\n');
+  assert.deepEqual(
+    lint(body).map((alert) => alert.split(':').slice(0, 2).join(':')),
+    ['HeadingEmoji:1', 'HeadingEmoji:3'],
+  );
+});
+
 test('flags prose that narrates a product change, not facts that mention time', () => {
   assert.deepEqual(checks('Dashboards now support tabs.'), ['CurrentState']);
   assert.deepEqual(checks('The setting has been renamed to **Timezone**.'), ['CurrentState']);
