@@ -91,6 +91,7 @@ Treat a reorganization as one change to pages, navigation, redirects, the IA map
 
 - **Node** is version 24, set in `.nvmrc`. Use any version manager (nvm, mise, fnm); `npm ci` installs the utilities.
 - **Vale, rumdl, hk, and the `mint` CLI** are pinned in `mise.toml`. `mise install` installs them, and `mise.lock` records their checksums. Without mise, install the same versions yourself.
+- **Git hooks** are defined in `hk.pkl`. Its pre-commit hook runs the `mise run lint` checks on staged files with safe fixes applied, and runs only for contributors who have run `hk install`.
 - **`flake.nix`** is one contributor's personal Nix shell, not the project toolchain. Don't edit it or add tools to it.
 
 ## Local preview
@@ -99,14 +100,13 @@ Start `mint dev --port 3333` **once** in the background and reuse it for the who
 
 ## Before done
 
-Use the named tasks in `package.json` instead of invoking their scripts directly. Run from the repository root:
+Use the named tasks in `mise.toml` and `package.json` instead of invoking tools directly. Run from the repository root:
 
-- `aube run validate:docs -- --changed-files <file-list>` checks frontmatter, nav reachability, redirects, internal links, media placement, IA annotations, and blocking component rules. The file list contains one changed path per line, including deleted paths; omit `--changed-files <file-list>` for a full-site audit.
-- `aube run audit:components -- --baseline` checks for component regressions across the site.
-- `mise run lint:markdown <changed files>` checks Markdown structure with rumdl, configured in `.rumdl.toml`. `mise run fix:markdown <changed files>` applies its safe fixes; heading case is never fixed automatically, because a lowercased product name is a new error. Add a product name the heading-case rule lowercases to `ignore-words` in `.rumdl.toml`.
-- `mise run lint:prose <changed pages>` checks the writing rules above with Vale; the rules live in `styles/Lightdash/`, and Mintlify's Vale check annotates the same findings on every PR. Fix each finding in the prose. For a correct exception, such as a quoted prompt in British spelling, wrap the lines in `{/* vale Lightdash.USSpelling = NO */}` and `{/* vale Lightdash.USSpelling = YES */}`, placed outside JSX components.
+- `mise run lint` runs every check in `hk.pkl` on the files your branch changes: Markdown structure with rumdl (`.rumdl.toml`), the writing rules above with Vale (`styles/Lightdash/`), `validate:docs`, the component baseline, and the utility tests when tooling changes. `mise run fix` applies rumdl's safe fixes, and `mise run lint:all` checks the whole site.
+- Heading case is never fixed automatically, because a lowercased product name is a new error. When the rule lowercases a product name, add it to `ignore-words` in `.rumdl.toml`.
+- For a correct exception to a Vale rule, such as a quoted prompt in British spelling, wrap the lines in `{/* vale Lightdash.USSpelling = NO */}` and `{/* vale Lightdash.USSpelling = YES */}`, placed outside JSX components.
+- `aube run validate:docs -- --changed-files <file-list>` also checks redirects for deleted paths, which `mise run lint` can't pass it. The file list contains one changed path per line, including deleted paths; omit `--changed-files <file-list>` for a full-site audit.
 - `mint validate` checks the Mintlify build and needs to run outside the sandbox because it writes under `~/.mintlify/previews`; `mint broken-links --check-anchors` checks page links and heading anchors. Both need the mint CLI version pinned in `mise.toml`. An outdated CLI is missing `mint validate`, ignores `.mintignore`, and reports phantom broken links in `.mintlify/` files and OpenAPI-generated `api-reference` pages — if you see those findings, run `mise install` instead of editing anything.
-- `mise run check` type-checks and tests the utilities and the prose rules when tooling changes.
 - `aube run audit:external-links` reports unavailable third-party links when auditing external URLs; findings are advisory.
 
 Mintlify build validation alone does not check the repository's IA annotations or media placement.
