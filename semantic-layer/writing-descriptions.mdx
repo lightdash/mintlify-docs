@@ -29,28 +29,34 @@ You don't need to answer all six every time. Answer the ones that aren't obvious
 A model description sets context for everything inside it. Lead with the grain and the source.
 
 **`fct_orders`**
+
 - ❌ "Orders fact table."
 - ✅ "One row per order placed on the platform, including cancelled and refunded orders. Sourced from the Shopify orders endpoint via Fivetran, refreshed hourly. For revenue analysis, filter `payment_status IN ('captured', 'partially_refunded')`. Joins to `dim_customers` on `customer_id`, and one-to-many to `fct_order_items` on `order_id`."
 
 **`dim_customers`**
+
 - ❌ "Customer dimension."
 - ✅ "One row per customer account. Identity-stitched from anonymous web sessions and authenticated app users — a single person can have multiple historical `anonymous_id`s but only one `customer_id`. Excludes soft-deleted and test accounts. For the raw, unstitched source data, use `stg_app__users`."
 
 ### Dimensions
 
 **`order_id`**
+
 - ❌ "The order ID."
 - ✅ "Primary key for the order. Stable from creation — survives refunds, returns, and status changes. For individual line items use `order_item_id`, which is unique per row."
 
 **`payment_status`**
+
 - ❌ "Payment status of the order."
 - ✅ "State of the payment intent: `authorized`, `captured`, `partially_refunded`, `refunded`, `failed`, `voided`. An order can be `fulfilled` while `payment_status` is still `authorized` — auto-capture happens at ship time, not checkout."
 
 **`deleted_at`**
+
 - ❌ "When the record was deleted."
 - ✅ "UTC timestamp of soft-delete in the source. NULL for active records. We never hard-delete — filter `WHERE deleted_at IS NULL` in every downstream model unless you're explicitly auditing churn."
 
 **`revenue_usd`**
+
 - ❌ "Revenue in USD."
 - ✅ "Net revenue recognized at fulfillment, in USD. Excludes tax, shipping, refunds, and gift card redemptions. Converted from local currency using the daily FX rate at order time — not re-stated when rates change."
 
@@ -59,14 +65,17 @@ A model description sets context for everything inside it. Lead with the grain a
 A metric description should make the formula and the filter context explicit. A user looking at a number in a dashboard should be able to read the description and understand exactly what's been counted.
 
 **`total_revenue_usd`**
+
 - ❌ "Total revenue."
 - ✅ "Sum of `revenue_usd` for orders where `completed_at IS NOT NULL`. Excludes cancelled orders, tax, shipping, and gift card redemptions. For top-line including cancellations use `gross_revenue_usd`."
 
 **`active_customer_count`**
+
 - ❌ "Count of active customers."
 - ✅ "Count of distinct `customer_id` who placed at least one completed order in the trailing 30 days, relative to the query date. The window slides — for a fixed period, filter `completed_at` directly and use `unique_customer_count` instead."
 
 **`average_order_value`**
+
 - ❌ "Average order value."
 - ✅ "Mean of `revenue_usd` across completed orders. One row per order, so multi-item orders count once. Sensitive to outliers — for a more representative central tendency on long-tailed distributions, consider `median_order_value`."
 

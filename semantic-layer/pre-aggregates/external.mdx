@@ -7,7 +7,6 @@ doc-type: reference
 
 import { FeatureBadge } from '/snippets/feature-badge.jsx';
 
-
 <FeatureBadge label="Enterprise" />
 
 By default, Lightdash owns the entire pre-aggregate lifecycle: it materializes the rollup on your warehouse, stores the result, and serves matching queries from that stored copy. See [Pre-aggregates](/semantic-layer/pre-aggregates) for how the managed path works.
@@ -107,9 +106,9 @@ lightdash pre-aggregate-check-external --all
 
 For each external pre-aggregate, the output prints:
 
-* The **expected column contract** — column name, type, and role (dimension, time dimension + grain, metric, or metric component)
-* An **actual column check** against the declared table when it exists (or a warning that the table is missing)
-* The **materialization SQL** — the exact SELECT Lightdash expects to serve from
+- The **expected column contract** — column name, type, and role (dimension, time dimension + grain, metric, or metric component)
+- An **actual column check** against the declared table when it exists (or a warning that the table is missing)
+- The **materialization SQL** — the exact SELECT Lightdash expects to serve from
 
 ```text
 orders / orders_daily_by_status → `analytics-prod`.`marts`.`orders_daily_by_status_mv`
@@ -131,8 +130,8 @@ orders / orders_daily_by_status → `analytics-prod`.`marts`.`orders_daily_by_st
 
 Two column-contract details are worth calling out:
 
-* **Average metrics decompose into components.** An `average` metric stores as `<fieldId>__sum` and `<fieldId>__count` columns, and the materialization SQL emits `SUM(expr)` and `COUNT(expr)`. You never store an average value directly; Lightdash re-computes the average from the components at query time.
-* **Joins are baked in at materialization time.** If your pre-aggregate lists dimensions from joined tables (for example, `customers.country`), the generated SQL includes the join. Your external table stores the joined-dimension columns as flat columns — no join happens at serve time.
+- **Average metrics decompose into components.** An `average` metric stores as `<fieldId>__sum` and `<fieldId>__count` columns, and the materialization SQL emits `SUM(expr)` and `COUNT(expr)`. You never store an average value directly; Lightdash re-computes the average from the components at query time.
+- **Joins are baked in at materialization time.** If your pre-aggregate lists dimensions from joined tables (for example, `customers.country`), the generated SQL includes the join. Your external table stores the joined-dimension columns as flat columns — no join happens at serve time.
 
 ## 3. Build the table
 
@@ -175,21 +174,21 @@ External pre-aggregates split responsibility explicitly:
 
 **Lightdash owns:**
 
-* Matching — same rules as managed pre-aggregates ([field coverage, granularity, filter compatibility, non-additive metrics on exact matches only, smallest-wins](/semantic-layer/pre-aggregates#query-matching))
-* Compiling the served query against your table in your warehouse's dialect
-* Re-truncating the stored time dimension for coarser-grain queries (a day-grain table serves week, month, quarter, year)
-* Re-aggregating `__sum` and `__count` components into `average` metrics at query time
-* Applying [`sql_filter`](/semantic-layer/pre-aggregates#sql_filter-and-pre-aggregates) — rewritten onto the external table's columns, with `${lightdash.*}` substituted for the querying user — plus model [required filters](/semantic-layer/tables#default-filters) and [required attributes](/semantic-layer/tables#required-attributes) at serve time. Field references in `sql_filter` must be pre-aggregate dimensions; non-field references (`${TABLE}.col`, hand-written `table.col`) pass through verbatim and must exist in the external table under those raw names.
-* Falling back to the warehouse per query if serving errors (missing table, missing column, type mismatch)
-* Recording hits and misses in [pre-aggregate analytics](/semantic-layer/pre-aggregates/monitoring#hit-and-miss-statistics) and the [dashboard audit](/semantic-layer/pre-aggregates/monitoring#dashboard-pre-aggregate-view)
+- Matching — same rules as managed pre-aggregates ([field coverage, granularity, filter compatibility, non-additive metrics on exact matches only, smallest-wins](/semantic-layer/pre-aggregates#query-matching))
+- Compiling the served query against your table in your warehouse's dialect
+- Re-truncating the stored time dimension for coarser-grain queries (a day-grain table serves week, month, quarter, year)
+- Re-aggregating `__sum` and `__count` components into `average` metrics at query time
+- Applying [`sql_filter`](/semantic-layer/pre-aggregates#sql_filter-and-pre-aggregates) — rewritten onto the external table's columns, with `${lightdash.*}` substituted for the querying user — plus model [required filters](/semantic-layer/tables#default-filters) and [required attributes](/semantic-layer/tables#required-attributes) at serve time. Field references in `sql_filter` must be pre-aggregate dimensions; non-field references (`${TABLE}.col`, hand-written `table.col`) pass through verbatim and must exist in the external table under those raw names.
+- Falling back to the warehouse per query if serving errors (missing table, missing column, type mismatch)
+- Recording hits and misses in [pre-aggregate analytics](/semantic-layer/pre-aggregates/monitoring#hit-and-miss-statistics) and the [dashboard audit](/semantic-layer/pre-aggregates/monitoring#dashboard-pre-aggregate-view)
 
 **You own:**
 
-* Building the table with the exact column names and types Lightdash generates
-* Refreshing the table on whatever cadence and orchestration you choose
-* Keeping the table complete — missing rows produce silently incomplete results
-* Applying the pre-aggregate's `filters` at build time — Lightdash does not re-apply them at serve time on external tables
-* Access — every credential that queries Lightdash must be able to read the table, including any per-user warehouse credentials
+- Building the table with the exact column names and types Lightdash generates
+- Refreshing the table on whatever cadence and orchestration you choose
+- Keeping the table complete — missing rows produce silently incomplete results
+- Applying the pre-aggregate's `filters` at build time — Lightdash does not re-apply them at serve time on external tables
+- Access — every credential that queries Lightdash must be able to read the table, including any per-user warehouse credentials
 
 ## Limitations
 
@@ -197,7 +196,7 @@ External pre-aggregates are opt-in per pre-aggregate. Definitions without a `tab
 
 External pre-aggregates:
 
-* Do not check the table's existence or schema at deploy time. Use `lightdash pre-aggregate-check-external` (locally and in CI) to catch drift.
-* Do not check freshness — Lightdash trusts that the table is current.
-* Silently ignore the materialization-only keys (`refresh`, `sorts`, `max_rows`, `materialization_role`) on the definition.
-* Do not show a dedicated "external" indicator in the Project Settings pre-aggregates UI. Hits and misses still show up in analytics and dashboard audits.
+- Do not check the table's existence or schema at deploy time. Use `lightdash pre-aggregate-check-external` (locally and in CI) to catch drift.
+- Do not check freshness — Lightdash trusts that the table is current.
+- Silently ignore the materialization-only keys (`refresh`, `sorts`, `max_rows`, `materialization_role`) on the definition.
+- Do not show a dedicated "external" indicator in the Project Settings pre-aggregates UI. Hits and misses still show up in analytics and dashboard audits.
