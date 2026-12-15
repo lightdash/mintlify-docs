@@ -38,7 +38,6 @@
 
             buildInputs = with pkgs; [
               nodejs_24
-              vale
             ];
           };
         }
