@@ -3,19 +3,6 @@ name: Validate documentation
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
-    paths:
-      - '**.md'
-      - '**.mdx'
-      - 'docs.json'
-      - '.mintlify/ia-map.yml'
-      - '.mintignore'
-      - 'images/**'
-      - 'scripts/**'
-      - 'test/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'tsconfig.json'
-      - '.github/workflows/**'
   schedule:
     - cron: '17 8 * * 1'
   workflow_dispatch:
@@ -48,18 +35,20 @@ jobs:
         id: node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           check-latest: true
           cache: npm
 
       - name: Install utility dependencies
         run: npm ci --ignore-scripts
 
-      - name: Install Mintlify CLI
-        run: npm install --global mint@4.2.1163 --ignore-scripts
+      - name: Install pinned tools
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.12.7
 
       - name: Type-check and test utilities
-        run: npm run check
+        run: mise run check
 
       - name: List changed files
         if: github.event_name == 'pull_request'
@@ -67,6 +56,26 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: git diff --name-only --diff-filter=ACMRD "$BASE_SHA...$HEAD_SHA" > changed-files.txt
+
+      - name: Lint Markdown and prose
+        id: lint
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set +e
+          hk check --from-ref "$BASE_SHA" --to-ref "$HEAD_SHA" --step rumdl --step vale
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Annotate Markdown and prose findings
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          mapfile -t pages < <(grep -E '\.mdx?$' changed-files.txt | while read -r file; do [[ -f "$file" ]] && echo "$file"; done)
+          if [[ ${#pages[@]} -eq 0 ]]; then exit 0; fi
+          rumdl check --output-format github "${pages[@]}" || true
+          vale --output=JSON "${pages[@]}" \
+            | jq -r 'to_entries[] | .key as $file | .value[] | "::warning file=\($file),line=\(.Line),col=\(.Span[0]),title=\(.Check)::\(.Message)"' || true
 
       - name: Run documentation validator
         id: validation
@@ -200,9 +209,11 @@ jobs:
           EXIT_CODE: ${{ steps.validation.outputs.exit_code }}
           INTERNAL_LINK_EXIT_CODE: ${{ steps.internal-links.outputs.exit_code }}
           COMPONENT_EXIT_CODE: ${{ steps.components.outputs.exit_code }}
+          LINT_EXIT_CODE: ${{ steps.lint.outputs.exit_code || '0' }}
         run: |
           if [[ "${EXIT_CODE:-2}" != '0' ]]; then exit "${EXIT_CODE:-2}"; fi
           if [[ "${INTERNAL_LINK_EXIT_CODE:-2}" != '0' ]]; then exit "${INTERNAL_LINK_EXIT_CODE:-2}"; fi
+          if [[ "${LINT_EXIT_CODE}" != '0' ]]; then exit "${LINT_EXIT_CODE}"; fi
           exit "${COMPONENT_EXIT_CODE:-2}"
 
   external-links:
@@ -220,7 +231,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           check-latest: true
 
       - name: Check external links

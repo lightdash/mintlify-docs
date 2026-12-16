@@ -1,0 +1,30 @@
+extends: script
+message: "Four or more same-page links in one paragraph repeat the table of contents. Link a section where the context calls for it."
+link: https://github.com/lightdash/mintlify-docs/blob/main/.mintlify/AGENTS.md#voice-and-tone
+level: warning
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  fenced := false
+  offset := 0
+  for line in text.split(scope, "\n") {
+    trimmed := text.trim_space(line)
+    if text.has_prefix(trimmed, "```") || text.has_prefix(trimmed, "~~~") {
+      fenced = !fenced
+    } else if !fenced && !text.has_prefix(trimmed, "|") {
+      targets := {}
+      count := 0
+      for target in text.re_find("\\]\\((#[^)\\s]+)\\)", line, -1) || [] {
+        key := target[1].text
+        if is_undefined(targets[key]) {
+          targets[key] = true
+          count += 1
+        }
+      }
+      if count > 3 {
+        matches = append(matches, {begin: offset, end: offset + len(line)})
+      }
+    }
+    offset += len(line) + 1
+  }
