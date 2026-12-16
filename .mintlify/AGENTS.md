@@ -87,25 +87,34 @@ Pick a component by the job it does for the reader, never by how it looks. The f
 
 Treat a reorganization as one change to pages, navigation, redirects, the IA map, and media. Follow the [reorganization checklist](.mintlify/ia-rules.md#reorganization-checklist), including when a section gains or loses a `root` without changing its label.
 
+## Toolchain
+
+- **Node** is version 24, set in `.nvmrc`. Use any version manager (nvm, mise, fnm); `npm ci` installs the utilities.
+- **Vale, rumdl, hk, and the `mint` CLI** are pinned in `mise.toml`. `mise install` installs them, and `mise.lock` records their checksums. Without mise, install the same versions yourself.
+- **Git hooks** are defined in `hk.pkl`. Its pre-commit hook runs the `mise run lint` checks on staged files with safe fixes applied, and runs only for contributors who have run `hk install`.
+- **CI checks run on every pull request.** A workflow skipped by a `paths:` trigger filter never reports, so a required check would wait on it forever. Scope a check that applies to part of the repository inside the check instead: filter the changed files and succeed fast when nothing applies, as `validate:docs` and `hk check` do.
+- **`flake.nix`** is one contributor's personal Nix shell, not the project toolchain. Don't edit it or add tools to it.
+
 ## Local preview
 
 Start `mint dev --port 3333` **once** in the background and reuse it for the whole session — it hot-reloads `.mdx`, `snippets/`, `styles.css`, and `docs.json`, so never restart it to pick up an edit. If the port is taken, mint silently binds the next port up instead of failing, so relaunching stacks zombie servers. To stop it, kill the background task's PID (the process cmdline is `node .../mint/index.js dev`, so `pkill -f "mint dev"` matches nothing); check for strays with `procs mint`. Launching needs to run outside the sandbox (`mint` writes preview locks under `~/.mintlify`), as does spawning Chrome for screenshots.
 
 ## Before done
 
-Use the named tasks in `package.json` instead of invoking their scripts directly. Run from the repository root:
+Use the named tasks in `mise.toml` and `package.json` instead of invoking tools directly. Run from the repository root:
 
-- `aube run validate:docs -- --changed-files <file-list>` checks frontmatter, nav reachability, redirects, internal links, media placement, IA annotations, and blocking component rules. The file list contains one changed path per line, including deleted paths; omit `--changed-files <file-list>` for a full-site audit.
-- `aube run audit:components -- --baseline` checks for component and prose regressions across the site.
-- `mint validate` checks the Mintlify build and needs to run outside the sandbox because it writes under `~/.mintlify/previews`; `mint broken-links --check-anchors` checks page links and heading anchors. Both need a mint CLI at least as new as the version CI pins in `.github/workflows/validate-docs.yml`. An outdated CLI is missing `mint validate`, ignores `.mintignore`, and reports phantom broken links in `.mintlify/` files and OpenAPI-generated `api-reference` pages — if you see those findings, update with `npm install --global mint@<pinned-version>` instead of editing anything.
-- `aube run check` type-checks and tests the utilities when tooling changes.
+- `mise run lint` runs every check in `hk.pkl` on the files your branch changes: Markdown structure with rumdl (`.rumdl.toml`), the writing rules above with Vale (`styles/Lightdash/`), `validate:docs`, the component baseline, and the utility tests when tooling changes. `mise run fix` applies rumdl's safe fixes, and `mise run lint:all` checks the whole site. `mise run ci` runs everything the Validate documentation workflow runs on a pull request, including the site-wide link check.
+- Heading case is never fixed automatically, because a lowercased product name is a new error. When the rule lowercases a product name, add it to `ignore-words` in `.rumdl.toml`.
+- For a correct exception to a Vale rule, such as a quoted prompt in British spelling, wrap the lines in `{/* vale Lightdash.USSpelling = NO */}` and `{/* vale Lightdash.USSpelling = YES */}`, placed outside JSX components.
+- `aube run validate:docs -- --changed-files <file-list>` also checks redirects for deleted paths, which `mise run lint` can't pass it. The file list contains one changed path per line, including deleted paths; omit `--changed-files <file-list>` for a full-site audit.
+- `mint validate` checks the Mintlify build and needs to run outside the sandbox because it writes under `~/.mintlify/previews`; `mint broken-links --check-anchors` checks page links and heading anchors. Both need the mint CLI version pinned in `mise.toml`. An outdated CLI is missing `mint validate`, ignores `.mintignore`, and reports phantom broken links in `.mintlify/` files and OpenAPI-generated `api-reference` pages — if you see those findings, run `mise install` instead of editing anything.
 - `aube run audit:external-links` reports unavailable third-party links when auditing external URLs; findings are advisory.
 
 Mintlify build validation alone does not check the repository's IA annotations or media placement.
 
 ### Hidden pages
 
-Pages meant to be fetched by URL rather than browsed declare `hidden: true` in frontmatter instead of a nav entry — the validator exempts them from nav reachability, and `seo.indexing: "all"` in `docs.json` keeps them in `llms.txt` and the `.md` export. `start.mdx` (the agent endpoint behind the homepage copy-prompt button) is the one such page; don't add it to nav.
+Pages meant to be fetched by URL rather than browsed declare `hidden: true` in frontmatter instead of a nav entry — the validator exempts them from nav reachability, and `seo.indexing: "all"` in `docs.json` keeps them in `llms.txt` and the `.md` export. Agent endpoints are hidden pages that a `CopyPromptButton` prompt points at: `start.mdx` behind the homepage button, and `workflow/project-context-interview.mdx` with its `workflow/project-context-templates.mdx` behind the button on the project context guide. Don't add them to nav.
 
 ## Reference docs
 

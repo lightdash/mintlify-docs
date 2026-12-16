@@ -1,27 +1,27 @@
-# Lightdash Documentation
+# Lightdash documentation
 
 Welcome to the Lightdash documentation repository! This repo contains all documentation for [Lightdash](https://www.lightdash.com), built with [Mintlify](https://mintlify.com).
 
-## 🚀 Quick Start
+## Quick start
 
 ### Prerequisites
 
-- Node.js 24+ installed
+- Node.js 24, the version in `.nvmrc`, from any version manager
+- [mise](https://mise.jdx.dev) for the pinned `mint` CLI, Vale, and other lint tools in `mise.toml`
 - Familiarity with Markdown/MDX
-- The [`mint` CLI](https://www.npmjs.com/package/mint) installed globally for local development
 
 ### Preview locally
 
-Install the Mintlify CLI and start its local development server:
+Install the pinned tools, then start Mintlify's local development server:
 
 ```bash
-npm i -g mint@latest
+mise trust && mise install
 mint dev
 ```
 
 See the [local development workflow](#3-local-development) for the checks to run before opening a pull request.
 
-## 📁 Documentation Structure
+## Documentation structure
 
 Directories are product areas, never doc types — a page lives wherever the part of the product it documents lives:
 
@@ -51,13 +51,13 @@ Whether a page is a Tutorial, Guide, or Reference is a frontmatter property (`do
 2. **Shared images go higher**: If an image is used by multiple pages, place it in the nearest common parent folder
 3. **Use kebab-case**: All files and folders use `kebab-case` (e.g., `my-new-guide.mdx`, not `my_new_guide.mdx`)
 
-## ✍️ Contributing
+## Contributing
 
 Thank you for your interest in improving Lightdash's documentation!
 
-### Creating a New Page
+### Creating a new page
 
-1. **Place it by product area**, not by doc type — pick the directory for the part of the product the page documents (`explore/`, `semantic-layer/`, `workflow/`, `agents/`, and so on; see [Documentation Structure](#-documentation-structure)). Full placement and naming rules are in [`.mintlify/ia-rules.md`](.mintlify/ia-rules.md).
+1. **Place it by product area**, not by doc type — pick the directory for the part of the product the page documents (`explore/`, `semantic-layer/`, `workflow/`, `agents/`, and so on; see [Documentation Structure](#documentation-structure)). Full placement and naming rules are in [`.mintlify/ia-rules.md`](.mintlify/ia-rules.md).
 
 2. **Declare the doc type in frontmatter** if the page isn't a plain docs page:
 
@@ -98,21 +98,21 @@ Content here...
 }
 ```
 
-### Content Best Practices
+### Content guidelines
 
-#### Use Clear, Action-Oriented Titles
+#### Use clear, action-oriented titles
 
 - ✅ **Good**: "How to create a dashboard"
 - ❌ **Bad**: "Dashboards"
 
-#### Write for Your Audience
+#### Write for your audience
 
 - **Docs** (default type): Assume basic familiarity with the feature
 - **Tutorials**: Walk a first-timer through one task start to finish
 - **Guides**: Opinionated recommendations for readers already familiar with the basics
 - **References**: Technical users who need exhaustive detail
 
-#### Structure Your Content
+#### Structure your content
 
 ```mdx
 # Page Title (H1 - only one per page)
@@ -139,13 +139,13 @@ More instructions...
 - Link to related guides
 ```
 
-## 🖼️ Image Guidelines
+## Image guidelines
 
-### Adding Images
+### Adding images
 
 1. **Create a folder matching your page**:
 
-   ```
+   ```text
    explore/my-new-feature.mdx
    images/explore/my-new-feature/
    ```
@@ -169,7 +169,7 @@ More instructions...
 </Frame>
 ```
 
-### Image Naming Convention
+### Image naming convention
 
 - Use `kebab-case`: `my-feature-screenshot.png`
 - Be descriptive: `dashboard-settings-modal.png` not `modal.png`
@@ -183,11 +183,11 @@ Always include meaningful alt text:
 <img src="/images/path/file.png" alt="Dashboard settings showing the theme selector dropdown menu"/>
 ```
 
-## 🔁 Using Reusable Snippets
+## Using reusable snippets
 
 Identical text in two or more pages is a snippet, not a copy — copies drift, and this repo has shipped contradictory sizing numbers and semantics because of copied tables. Shared tables, warnings, and content blocks live in `/snippets/` and are transcluded with an MDX import, not copy-pasted.
 
-### Using an Existing Snippet
+### Using an existing snippet
 
 Import the snippet and render it where the shared content belongs:
 
@@ -199,7 +199,7 @@ import EmbedAvailability from '/snippets/embedding-availability.mdx';
 
 `snippets/embedding-availability.mdx` (a feature-availability callout) and `snippets/liquid-templating.mdx` (a shared explanation transcluded into both the dimensions and metrics references) are two examples already in use.
 
-### Creating a New Snippet
+### Creating a new snippet
 
 If you notice the same content repeated across 3+ pages:
 
@@ -207,9 +207,9 @@ If you notice the same content repeated across 3+ pages:
 2. Import and render it on every page that needs it, replacing the copied text
 3. Update the canonical page's content only from then on — every other page stays in sync automatically
 
-## 🔄 Submitting Changes
+## Submitting changes
 
-### 1. Create a Branch
+### 1. Create a branch
 
 ```bash
 git checkout -b docs/your-feature-name
@@ -221,7 +221,7 @@ Branch naming:
 - `docs/fix-typo-in-setup` - Fixes
 - `docs/update-api-reference` - Updates
 
-### 2. Make Your Changes
+### 2. Make your changes
 
 - Edit or create MDX files
 - Add images to the correct folders
@@ -244,11 +244,15 @@ Install the repository dependencies, then run the project and Mintlify checks be
 ```bash
 npm ci
 
-# Type-check and test the documentation utilities
-npm run check
+# Type-check and test the documentation utilities and the prose rules
+mise run check
 
 # Check repository-specific documentation rules
 npm run validate:docs
+
+# Run every check in hk.pkl on the files your branch changes, after applying safe fixes
+mise run fix
+mise run lint
 
 # Run the Mintlify validation and link checks
 mint validate
@@ -260,20 +264,20 @@ npm run audit:external-links
 
 **What these scripts check:**
 
-- **`npm run check`** - Type-checks the utilities and runs their tests.
+- **`mise run check`** - Type-checks the utilities and runs their tests and the Vale prose-rule tests.
 - **`npm run validate:docs`** - Enforces internal links, image locations, page frontmatter, navigation reachability, and redirect integrity.
+- **`mise run lint`** - Runs the checks in `hk.pkl` on the files your branch changes: [rumdl](https://rumdl.dev) Markdown structure, the [Vale](https://vale.sh) writing rules in `styles/Lightdash/`, `validate:docs`, and the component baseline. `mise run lint:all` checks the whole site, and `mise run fix` applies rumdl's safe fixes.
 - **`mint validate`** - Validates the Mintlify project configuration and content.
 - **`mint broken-links --check-anchors`** - Checks page links and heading anchors.
 - **`npm run audit:external-links`** - Records unavailable third-party links as advisory findings without blocking content changes.
 
 #### Automated checks
 
-- **[Validate documentation](.github/workflows/validate-docs.yml)** — Type-checks and tests the utilities, validates changed-file documentation rules, checks site-wide links and anchors, and checks for component-rule regressions.
-- **[Check sidebar navigation index](.github/workflows/sidebar-navigation.yml)** — Checks that `sidebar-navigation.js` matches navigation, page titles, and the API schema. The bot can commit the generated update on same-repository PRs; forks need to run `npm run build:sidebar-navigation` and commit the result.
+- **[Validate documentation](.github/workflows/validate-docs.yml)** — Type-checks and tests the utilities and the Vale writing rules, lints changed files with rumdl and Vale and annotates each finding on its line, validates changed-file documentation rules, checks site-wide links and anchors, and checks for component-rule regressions. `mise run ci` runs the same checks locally.
 - **[Learn walkthrough citations](.github/workflows/learn-walkthroughs.yml)** — Extracts documentation references from current product `main` source and checks their targets against base and head docs. Findings identify the source references, are advisory, and do not block docs merges.
 - **[Audit external links](.github/workflows/validate-docs.yml)** — Runs weekly or manually. Unavailable URLs are advisory; checker execution failures fail the audit.
 
-#### Auto-fixing Image Location Issues
+#### Auto-fixing image location issues
 
 The validator identifies auto-fixable image placement findings without writing to PR branches. Run the fix script locally:
 
@@ -291,7 +295,7 @@ npm run fix:image-locations
 - **Misplaced images:** Run `npm run fix:image-locations` to automatically fix
 - **Shared images:** Can be placed in the nearest common parent directory
 
-### 4. Commit Your Changes
+### 4. Commit your changes
 
 ```bash
 git add .
@@ -305,7 +309,7 @@ Commit message format:
 - `docs: update [page]` - Updates
 - `docs: remove [deprecated content]` - Removals
 
-### 5. Push and Create PR
+### 5. Push and create PR
 
 ```bash
 git push origin docs/your-feature-name
@@ -318,9 +322,9 @@ Then create a Pull Request with:
 - Screenshots if relevant
 - Link to related issues
 
-## 📝 Style Guide
+## Style guide
 
-### Voice and Tone
+### Voice and tone
 
 - **Friendly and approachable**: Write like you're helping a colleague
 - **Clear and concise**: Get to the point quickly
@@ -329,7 +333,7 @@ Then create a Pull Request with:
 
 ### Formatting
 
-#### Code Blocks
+#### Code blocks
 
 Use syntax highlighting:
 
@@ -360,6 +364,7 @@ GROUP BY user_id
 #### Links
 
 - Use descriptive link text: [create a new dashboard](/explore/dashboards)
+<!-- rumdl-disable-next-line MD059 -->
 - Not: Click [here](/explore/dashboards)
 
 #### Lists
@@ -376,7 +381,7 @@ Use bullet points for non-sequential items:
 - Feature B
 - Feature C
 
-### Common Terms
+### Common terms
 
 Maintain consistency:
 
@@ -386,7 +391,7 @@ Maintain consistency:
 - **metric** (not measure or KPI in docs)
 - **dimension** (not attribute or field)
 
-## 🐛 Reporting Issues
+## Reporting issues
 
 Found a problem in the docs?
 
@@ -397,11 +402,11 @@ Found a problem in the docs?
    - Description of the problem
    - Suggested fix (if you have one)
 
-## ❓ Questions?
+## Questions
 
 - **Slack**: [#analytics-engineering](https://lightdash.slack.com/archives/C091T9LD2LC) (for team members)
 - **GitHub Discussions**: For community questions
 
-## 🚀 Publishing Changes
+## Publishing changes
 
 Changes are automatically deployed to production after pushing to the `main` branch via our GitHub App integration.
