@@ -135,7 +135,7 @@ For a git source, Lightdash clones only the latest commit of the connected branc
 
 The server-side compile doesn't use dbt, a `profiles.yml` or warehouse credentials on your own machine, so a local `dbt debug` or warehouse permission error doesn't stop Lightdash from refreshing the project.
 
-You can also run [`lightdash deploy`](#cli-deploy-methods) against a git-connected project. It compiles locally or in CI instead of pulling the connected branch, and its result stays in place until the next refresh. Don't use it on projects with [multiple dbt sources](#connecting-multiple-dbt-sources).
+You can also run [`lightdash deploy`](#cli-deploy-methods) against a git-connected project. It compiles locally or in CI instead of pulling the connected branch, and its result stays in place until the next refresh. On a project with [multiple dbt sources](#connecting-multiple-dbt-sources), it [updates one source](#how-refreshes-work).
 
 Push and merge your changes to the branch your Lightdash project is connected to before you trigger a refresh.
 
@@ -250,9 +250,7 @@ Refresh is async. `lightdash refresh` and the refresh API both return a `jobUuid
 
 `lightdash refresh` and the refresh API are underused. Most CI examples lead with `lightdash deploy`, which is the heaviest option in CI because it duplicates dbt and warehouse credentials into the runner. The refresh-based methods are simpler and often a better fit when the project is git-connected.
 
-<Warning>
-  **Projects with [multiple dbt sources](#connecting-multiple-dbt-sources) must not use `lightdash deploy`.** CLI deploy methods replace the project's Explores with only the local repo's models. Use a Git connection method instead.
-</Warning>
+On a project with [multiple dbt sources](#connecting-multiple-dbt-sources), a refresh syncs every source and `lightdash deploy` [updates one](#how-refreshes-work), so use a Git connection method to keep them in step.
 
 ## Connecting multiple dbt sources
 
@@ -342,9 +340,7 @@ If that source compiled successfully on an earlier refresh, its Explores from th
 
 To find out why a source failed, read the warning on the compiling step in the job's details during a refresh, or under `connectionWarnings` in the entry's log in [compilation history](/workspace-admin/project-compilation-history) afterwards. If the refresh failed outright, use **Download captured logs** on the job for the full saved errors and captured dbt log lines.
 
-<Warning>
-  **Do not use `lightdash deploy` against a multi-source project.** The CLI compiles the local repo and writes those Explores directly, without merging in the other sources — a CLI deploy will replace the project's Explores with only the local repo's models until the next server-side refresh. Teams using multiple dbt sources should sync via a [Git connection method](#git-connection-methods) and must not run `lightdash deploy` in CI against a multi-source project.
-</Warning>
+`lightdash deploy` updates one source of a multi-source project. Lightdash matches the dbt project you deploy to a source, and the other sources keep their Explores. If it can't tell which source the deploy belongs to, it rejects the deploy and changes nothing. The next refresh recompiles every source from its connected branch and replaces what you deployed, so sync these projects with a [Git connection method](#git-connection-methods).
 
 ### Preview projects
 
