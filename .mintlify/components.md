@@ -149,6 +149,8 @@ A near-miss (`dbt v1.10+` where the rest of the site says `dbt v1.10+ and Fusion
 
 Neither is licence to sprawl — a Reference page whose *prose* table drifted wide is still a page that needs editing. What the exemption buys is the comparison a lookup is for.
 
+**A table has no lead-in.** No sentence introduces it, and the paragraph before it never ends in a colon. The heading and the column headers say what the table is; context a reader needs to read the cells goes in the section's opening prose.
+
 **A wide table pins its first column, always.** Both exemptions come with the same cost: wrap the table so the row label survives the scroll, because the label is what makes every other cell mean anything.
 
 ```mdx
@@ -168,6 +170,35 @@ Blank lines around the table are required — without them Mintlify renders the 
 ```mdx
 <div className="sticky-first-col table-gridlines">
 ```
+
+### Sizing
+
+A Markdown table takes no props, so a wrapper `<div>` picks the layout. Choose it by what the table holds.
+
+| The table has | Wrapper | What it does |
+| --- | --- | --- |
+| A few columns of similar length | None | The theme's layout: the table fills the page and every column is at least 150px |
+| Short key columns beside one or two long ones | `table-fit` | Every column fits the page. Columns shrink to their content, the first column stays on one line, and long cells wrap |
+| More columns than fit the page | `sticky-first-col` | The table keeps its natural width and scrolls sideways with the first column pinned. A column wraps once it reaches half the page width |
+
+`table-fit` scrolls like `sticky-first-col` on a narrow screen, so a `table-fit` table of five or more columns carries both classes. `table-gridlines` combines with either.
+
+```mdx
+<div className="sticky-first-col table-fit table-gridlines">
+```
+
+| Property | Default | Use it when |
+| --- | --- | --- |
+| `--table-col-max` | Half the page width, never under `14rem` | A scrolling table's prose column wraps into too many lines, or a table of long values should wrap sooner |
+| `--table-first-col` | `260px` to `320px`, sized to the labels | The pinned labels are much shorter or longer than that. This sets one fixed width, and longer labels wrap |
+
+These two custom properties go on the wrapper, and only when a table's content needs them.
+
+```mdx
+<div className="sticky-first-col" style={{ '--table-first-col': '12rem' }}>
+```
+
+Put the long column last in a `table-fit` table, so the short columns a reader scans sit beside the row label.
 
 ## Procedures
 
@@ -270,7 +301,7 @@ Site-wide colour — brand primary, dark mode, backgrounds — lives in `docs.js
 Two gates sit behind it, and the split is what keeps enforcement honest while the corpus still carries debt:
 
 - **Blocking rules** run inside `validate:docs` and fail the build. A rule is promoted once the corpus is clean of it, so a change is never blocked by debt it did not create. Every rule on this page blocks today.
-- **The baseline ratchet** is the holding pen for anything not yet clean. `scripts/docs/component-baseline.json` records how many findings each rule carries, and `aube run audit:components -- --baseline` fails if any rule gained one. A new rule lands there before it graduates; today it holds the `prose.*` and `heading.*` writing rules from [`AGENTS.md`](AGENTS.md). When a rule gains a finding, the audit lists that rule's findings in the files the change touched.
+- **The baseline ratchet** is the holding pen for anything not yet clean. `scripts/docs/component-baseline.json` records how many findings each rule carries, and `aube run audit:components -- --baseline` fails if any rule gained one. A new rule lands there before it graduates. When a rule gains a finding, the audit lists that rule's findings in the files the change touched.
 
 Findings are annotated inline on the pull request diff, on the line that caused them, scoped to the files the change touched.
 
