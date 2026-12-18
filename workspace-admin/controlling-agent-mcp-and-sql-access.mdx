@@ -1,0 +1,121 @@
+---
+title: "Controlling agent, MCP and SQL access"
+sidebarTitle: "Agent, MCP and SQL access"
+description: "Choose who can use AI agents, MCP, raw SQL and personal access tokens, and how to turn each off"
+doc-type: guide
+---
+
+AI agents, MCP clients, raw SQL and personal access tokens each have their own control, and no single switch covers all four. This guide says which control to use for each goal, and what that control leaves reachable.
+
+Agents, MCP clients and tokens all act for a person and use that person's permissions. None of them can read or change anything the person couldn't in the app. So decide access in this order:
+
+1. **Roles** decide it for each person. A role without the scope can't use the feature from any surface.
+2. **Organization settings** turn a surface on or off for everyone.
+3. **[Agent permissions](/agents/agent-permissions)** limit what agents can do whatever a person's role, and can keep agents to chosen groups. They have to be turned on for your organization first.
+
+## Choose a control
+
+| To stop | Use | Set in |
+| --- | --- | --- |
+| Agents for some people | A role without `view:AiAgent`, or **Who can use agents** | Roles, or agent permissions |
+| One agent for some people | **Who can use the agent** | The agent's settings |
+| Agents for everyone | **Restrict** with every capability off | Agent permissions |
+| Ask AI showing in the app or in Slack | **Lightdash UI** and **Slack** | **Settings** → **Ask AI** → **General** |
+| MCP for everyone | **Allow MCP access** | **Settings** → **MCP** → **General** |
+| MCP in some projects | **Project access** | **Settings** → **MCP** → **General** |
+| Content changes over MCP | **Allow content changes via MCP** | **Settings** → **MCP** → **General** |
+| Raw SQL for some people | A role without `manage:SqlRunner` | Roles |
+| Raw SQL for every agent and MCP client | **Raw SQL** capability off | Agent permissions |
+| Agents reading row values | **Read the rows behind a chart** off | The agent's settings |
+| Personal access tokens for some people | A custom role without `manage:PersonalAccessToken` | Custom roles |
+| Personal access tokens for everyone | `DISABLE_PAT` | Self-hosted environment variables |
+
+The **Ask AI** and **MCP** settings need the `manage:OrganizationAiAgent` scope, which the organization Admin and Developer roles include. Agent permissions need an organization admin. Every control works on Lightdash Cloud and on self-hosted instances unless its section says otherwise.
+
+## Agents
+
+Anyone with the Interactive Viewer role or higher in a project can use the agents that are open to everyone in that project. The Viewer role doesn't include agents.
+
+- **Some people:** using agents needs `view:AiAgent` and `create:AiAgentThread`. Give people the Viewer role, or a [custom role](/workspace-admin/custom-roles) without those scopes. A project role can't take the scopes away from someone whose organization role has them, because [permissions add up](/workspace-admin/custom-roles#how-additive-permissions-work).
+- **Chosen groups:** with agent permissions, set [**Who can use agents**](/agents/agent-permissions#who-can-use-agents) to **Only these groups**. People outside the groups lose agents in Ask AI, Slack and MCP clients.
+- **One agent:** set [**Who can use the agent**](/agents/set-up-agents#user-and-group-access-optional) in the agent's settings. Changing it needs `manage:AiAgent`, which the Developer and Admin roles include, and people with that scope can always use every agent in the project.
+- **Everyone:** with agent permissions, choose [**Restrict**](/agents/agent-permissions#restrict) and turn off every capability. Agents stop in Ask AI, Slack and MCP clients.
+- **One project:** there's no project switch. [Create agents only in the projects where you want them](/workspace-admin/ai-settings#enable-ai-features), or [restrict agents in one project](/agents/agent-permissions#restrict-agents-in-one-project) with agent permissions.
+
+The [**Lightdash UI** and **Slack** switches](/workspace-admin/ai-settings#choose-where-ai-agents-appear) set where agents appear: in the app, and in Slack. They don't change anyone's permissions and they don't affect MCP. To restrict who can use agents, use roles or agent permissions.
+
+What stays reachable when agents are off:
+
+- People can still do the work themselves.
+- [Personal access tokens, service account tokens and a personal CLI login](/agents/agent-permissions#personal-access-tokens) aren't limited by agent permissions.
+- In Slack, an agent doesn't always answer as the person asking. Check [whose permissions each channel uses](/agents/set-up-slack-agents#choose-whose-permissions-a-channel-uses) before you rely on a role to limit it.
+
+## MCP
+
+MCP access is on by default for an organization, and any member can [connect a client](/agents/lightdash-mcp#connect-a-client). A self-hosted instance has to [enable MCP](/self-host/enterprise-features/mcp) first. Each tool then checks the person's own permissions, so MCP shows a person nothing their role doesn't already allow.
+
+The reason to turn MCP off is where the data goes: an MCP client hands query results to an AI tool outside Lightdash. Keep it on unless your policy rules that out.
+
+- **Everyone:** turn off [**Allow MCP access**](/agents/lightdash-mcp#turn-mcp-access-on-or-off). It blocks every client, including connected ones.
+- **Some projects:** set [**Project access**](/agents/lightdash-mcp#restrict-mcp-to-specific-projects) to **Only selected projects**.
+- **No content changes:** turn off **Allow content changes via MCP**. Clients can still read content and run queries.
+- **Some people:** MCP has no role permission of its own. With agent permissions, **Who can use agents** also covers MCP clients that sign in as a person, so the people it excludes lose Ask AI as well.
+- **Raw SQL:** the **Run SQL** tool needs `manage:SqlRunner`. See [Raw SQL](#raw-sql).
+
+What stays reachable when MCP is off:
+
+- Ask AI, the Slack agent, the CLI and the API keep working.
+- An AI coding tool can still reach the same data through the CLI or the API with a person's login or token. If outside AI tools are the concern, restrict [personal access tokens](#personal-access-tokens) too.
+
+## Raw SQL
+
+One scope, `manage:SqlRunner`, covers the [SQL runner](/explore/sql-runner), an agent's [SQL mode](/agents/use-ai-agents#sql-mode) and the MCP **Run SQL** tool. The Developer and Admin roles include it. No project or organization setting turns the SQL runner off, so roles decide it.
+
+Keep `manage:SqlRunner` with the people who own the data model. Raw SQL [skips user attributes](/agents/agent-access-to-restricted-data#keep-raw-sql-away-from-restricted-roles) and reads whatever the warehouse account can read, so a row filter that protects a dashboard doesn't protect a SQL query. Give everyone else Interactive Viewer or Editor, or a custom role without the scope. Their agents then answer from the semantic layer only.
+
+To limit agents without touching the SQL runner:
+
+- **Every agent and MCP client:** with agent permissions, [turn off the **Raw SQL** capability](/agents/agent-permissions#turn-off-raw-sql-for-agents) for the organization or for one project. It applies whatever the person's role.
+- **Deep research:** raw SQL is off until you turn on [**Allow raw SQL**](/agents/deep-research#sources-and-permissions). Leave it off unless a team asks for it, because deep research doesn't pause for approval.
+- **Which schemas:** [Agent data scope](/agents/data-access#scoping-raw-sql-to-specific-schemas) limits the schemas that agents and MCP clients can read with raw SQL. It doesn't limit people in the SQL runner.
+
+What to expect:
+
+- In an Ask AI chat, [each SQL query waits for the person's approval](/agents/use-ai-agents#how-approvals-work) by default. Deep research and the MCP **Run SQL** tool run without it.
+- People without `manage:SqlRunner` can still open saved SQL charts and dashboards that use them.
+- Hand-written SQL in Explore, such as custom SQL dimensions, has [its own scopes](/workspace-admin/custom-roles#sql-related-scopes).
+- The SQL runner uses the same warehouse credentials as the rest of the project. To let the warehouse decide what each developer can read, see [Warehouse credentials](/workspace-admin/warehouse-credentials).
+
+## Personal access tokens
+
+Every organization role can create a [personal access token](/personal-settings/create-personal-tokens) unless you restrict them. A token has its creator's permissions, so a script, the CLI or an AI coding tool that uses it can do what that person can, including raw SQL when their role has `manage:SqlRunner`. Agent permissions and the MCP settings don't limit tokens on the API or the CLI.
+
+- **Some people:** give them an organization-level custom role without [`manage:PersonalAccessToken`](/workspace-admin/custom-roles#personal-access-token-scope). The scope only restricts tokens once that's turned on for your organization. On Lightdash Cloud, ask [Lightdash support](/support) to turn it on.
+- **Everyone, on a self-hosted instance:** set [`DISABLE_PAT`](/self-host/customize-deployment/environment-variables#personal-access-tokens).
+- **Token lifetime:** [set a maximum lifetime](/workspace-admin/instance-health#access-governance) so no new token lasts forever.
+
+The token scope is separate from `manage:SqlRunner`. To let someone use the SQL runner in the app but not query through the API with a token, make their organization role a custom role with `manage:SqlRunner` and without `manage:PersonalAccessToken`.
+
+What stays reachable without tokens:
+
+- The CLI still works with its [browser sign-in](/workflow/cli/authenticate), with the person's own permissions.
+- Scheduled jobs and CI need a [service account](/workspace-admin/service-accounts) instead.
+
+## Recommended setup
+
+Start here, and tighten only where you have a reason to:
+
+- **Dashboard readers:** Viewer. No agents, no raw SQL.
+- **People who explore:** Interactive Viewer or Editor. They get agents and MCP, both answering from the semantic layer, where [user attributes](/workspace-admin/user-attributes) apply.
+- **People who own the data model:** Developer. They get raw SQL from every surface, so limit what they can read in the warehouse, not in Lightdash.
+- **Agents and MCP:** on.
+- **Tokens:** allowed, with a maximum lifetime.
+
+## Common combinations
+
+- **No outside AI tools:** turn off **Allow MCP access** and restrict personal access tokens. Ask AI keeps working in the app and in Slack.
+- **Agents that never write SQL:** turn off the **Raw SQL** capability in agent permissions. Developers keep the SQL runner.
+- **A pilot group:** set **Who can use agents** to **Only these groups**. Without agent permissions, set **Who can use the agent** to **Specific users & groups** on each agent.
+- **AI in one project:** create agents only in that project, and set MCP **Project access** to **Only selected projects**.
+- **Row values kept from the AI model:** turn off **Read the rows behind a chart** on the agent. This limits [what the model reads](/agents/data-access#data-access-modes), not what the person sees: their charts still show real results.
+- **No AI at all:** turn off every capability in agent permissions. The API and the CLI still work with a person's login or token.
