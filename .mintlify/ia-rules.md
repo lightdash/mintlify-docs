@@ -42,7 +42,9 @@ The `tag` slot therefore carries lifecycle badges only (`Experimental`, `Beta` �
     - A **section** is nav-only grouping *inside* an area, collecting pages that already live at that area's level — `Build charts` gathering `explore/configure-charts` and its peers. It sets neither `root` nor `directory`; the group label is the whole affordance, and Mintlify renders it as a collapsible header rather than a destination. Sections are folders, not places.
 
 Never force a root onto a section: an orientation page written to satisfy the rule rather than a reader is filler. If a would-be area cannot sustain a meaningful landing page, it is too thin — merge it up. Name a root page's `sidebarTitle` for what the page covers, or omit it; "Overview" is not a sidebar item anywhere. A node over ~12 children triggers a sectional review.
+
 13. **Section large groups; sectioning is free.** Mintlify derives a page's URL from its file path, so regrouping the nav ships no redirects and breaks no links. Group by what a reader is trying to do. A list stays flat when its items are genuine peers — a chart-type gallery is flat because sectioning it would invent a taxonomy readers don't have.
+
 14. **Long pages help readers choose their path.** Group alternatives by the choice readers arrive with, such as their warehouse. Use tabs or accordions for mutually exclusive setup details and labeled visual links when readers need to jump to them. Let the page's table of contents index its headings; never repeat it as a paragraph or list of anchor links.
 
 ## Placement
