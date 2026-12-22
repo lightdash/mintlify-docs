@@ -534,7 +534,7 @@ Moving content via `spaceSlug` changes only the space assignment on upload. It d
 
 ### `.space.yml` files
 
-When you run `lightdash download`, the CLI generates a `.space.yml` file for each space in your project. These files preserve the space's human-readable name **and** its direct access policy (per-user and per-group grants) so both survive a full download → edit → upload round-trip.
+When you run `lightdash download`, the CLI generates a `.space.yml` file for each space in your project. These files preserve the space's human-readable name **and** its direct access policy (per-user, per-group, and per-service-account grants) so both survive a full download → edit → upload round-trip.
 
 #### File format
 
@@ -554,6 +554,9 @@ access:
   groups:
     - name: Ecom analysts
       role: editor
+  serviceAccounts:
+    - slug: nightly-sync
+      role: viewer
 ```
 
 | Field | Description |
@@ -567,10 +570,11 @@ access:
 | `access.projectMemberAccessRole` | Role granted to every project member (`viewer`, `editor`, `admin`), or `null` to grant no default project-wide access. |
 | `access.users` | Direct grants to human organization members, keyed by primary `email`. Each entry needs a `role` (`viewer`, `editor`, `admin`). Use `users: []` to explicitly clear direct user grants. |
 | `access.groups` | Direct grants to organization groups, keyed by exact, case-sensitive `name`. Each entry needs a `role`. Use `groups: []` to explicitly clear direct group grants. |
+| `access.serviceAccounts` | Optional. Direct grants to [service accounts](/workspace-admin/service-accounts), keyed by [`slug`](/workspace-admin/service-accounts#in-content-as-code). Each entry needs a `role`. Omit to keep the space's current service account grants. Use `serviceAccounts: []` to explicitly clear them. Listing an account requires an Enterprise license. |
 
 #### How access is applied on upload
 
-When `access` is present, the CLI replaces the space's **complete direct policy** — inheritance, the all-project-members role, direct users, and direct groups. Empty arrays explicitly remove grants; effective inherited access and expanded group members are never serialized.
+When `access` is present, the CLI replaces the space's **complete direct policy** — inheritance, the all-project-members role, direct users, and direct groups. Direct service account grants are replaced only when `access.serviceAccounts` is present. Empty arrays explicitly remove grants; effective inherited access and expanded group members are never serialized.
 
 - **Legacy files without `access`** never mutate permissions. They still update `spaceName` and other metadata, so the round-trip is safe on projects that haven't adopted the access contract yet.
 - **Non-portable identities** — users or groups that can't be safely resolved on the destination (missing primary email, deleted user, ambiguous group name, SCIM-owned identity that doesn't match) — cause the space to download as a legacy metadata-only file with a destructive-change warning rather than silently revoking access on the next upload. Re-uploading that file leaves the space's access unchanged.
@@ -616,7 +620,7 @@ If you deploy organization-scoped content alongside project content, keep this o
 2. `lightdash upload --spaces-only` (or a full upload) to reconcile spaces
 3. Project content (bare `lightdash upload`, or one filtered by `--charts` / `--dashboards`)
 
-Space `access` blocks only resolve users and groups that already exist in the destination. A user must be an organization member, matched by primary email, and a group must exist in the organization. The space upload doesn't create or invite either. If one is missing, the space fails with `User <email> is not a member of this organization` or `Group <name> does not exist in this organization`, and its child spaces are skipped. Invite the users and run `lightdash upload --organization` first to create the groups, or upload with `--skip-space-access` and set access afterwards.
+Space `access` blocks only resolve users, groups, and service accounts that already exist in the destination. A user must be an organization member, matched by primary email, and a group or service account must exist in the organization. The space upload doesn't create or invite any of them. If one is missing, the space fails with `User <email> is not a member of this organization`, `Group <name> does not exist in this organization`, or `Unknown service account: <slug>`, and its child spaces are skipped. Invite the users, create the service accounts, and run `lightdash upload --organization` first to create the groups, or upload with `--skip-space-access` and set access afterwards.
 
 #### Controlling what runs
 
@@ -1204,7 +1208,7 @@ lightdash/
 
 Organization mode cannot be combined with project-content flags such as `--charts`, `--dashboards`, `--project`, `--nested`, or `--force`. Uploads never delete resources in Lightdash — remove unwanted roles, users, groups, and themes in the UI.
 
-[Service accounts](/workspace-admin/service-accounts) aren't part of organization content as code: their secrets can't be serialized to YAML, so `lightdash download --organization` never writes them and there's no way to recreate them with `lightdash upload --organization`. Create service accounts directly on each instance.
+[Service accounts](/workspace-admin/service-accounts) aren't part of organization content as code: their secrets can't be serialized to YAML, so `lightdash download --organization` never writes the accounts and there's no way to recreate them with `lightdash upload --organization`. [Group files](#groups-as-code) and [space files](#space-yml-files) can refer to an existing account by its [slug](/workspace-admin/service-accounts#in-content-as-code). Create service accounts directly on each instance before you upload those files.
 
 ### Custom roles as code
 
@@ -1320,6 +1324,8 @@ name: Ecom Finance
 members:
   - alex@ecom-store.com
   - taylor@ecom-store.com
+serviceAccounts:
+  - nightly-sync
 ```
 
 An empty group is represented explicitly as `members: []`.
@@ -1328,7 +1334,8 @@ An empty group is represented explicitly as `members: []`.
 | --- | --- |
 | `version` | Format version. Currently always `1`. |
 | `name` | The group's exact display name. This is the portable identity — a group is matched to an existing group by exact, case-sensitive name. Renaming a group in YAML creates a new group; the original group is left intact. |
-| `members` | List of primary email addresses. Every email must resolve to an existing, non-internal user in the destination organization before any mutation begins. |
+| `members` | List of primary email addresses. Every email must resolve to an existing, non-internal user in the destination organization before any mutation begins. Service accounts go in `serviceAccounts`. |
+| `serviceAccounts` | Optional. List of [service account](/workspace-admin/service-accounts) [slugs](/workspace-admin/service-accounts#in-content-as-code). Omit to keep the group's current service accounts. Use `serviceAccounts: []` to explicitly remove them. Omitted on download when the group has none. Listing an account requires an Enterprise license. |
 
 Group files exclude UUIDs, project roles, space access, AI-agent access, user attributes, and ownership metadata — those are managed in the UI.
 
@@ -1337,10 +1344,10 @@ Group files exclude UUIDs, project roles, space access, AI-agent access, user at
 Download writes every group and its membership to `lightdash/groups/*.yml`. Uploads reconcile each file:
 
 - **Created** — no group with that name exists, so a new group is created with the listed members.
-- **Updated** — the group exists and its membership set differs; the complete membership is replaced atomically.
+- **Updated** — the group exists and its membership set differs; the complete membership is replaced atomically. Service accounts are replaced only when the file includes `serviceAccounts`.
 - **Unchanged** — the group exists and its membership already matches the file.
 
-If any listed email cannot be resolved to a user in the destination organization, the group's mutation is rejected atomically — membership is never partially applied.
+If any listed email or service account slug cannot be resolved in the destination organization, the group's mutation is rejected atomically — membership is never partially applied.
 
 <Note>
   **Groups feature disabled.** If the groups feature is turned off on the destination instance, `lightdash download --organization` skips the groups folder. Run with `--verbose` to see an explanation.
