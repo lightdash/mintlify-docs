@@ -1,0 +1,110 @@
+---
+title: "One project or many"
+sidebarTitle: "One project or many"
+description: "Decide whether another dbt project, database, or audience needs its own project"
+doc-type: guide
+---
+
+When you have another dbt project, another database, or another audience to add, start by trying to fit it into the project you already have. One project keeps every model in one set of explores and every chart available to the same dashboards, and you maintain one set of spaces and access rules. A second project is the last option, not the first.
+
+There are four ways to add the data:
+
+- **The same connection:** add the tables to the dbt project you already deploy.
+- **Several dbt sources:** connect more dbt projects to one Lightdash project, on the same warehouse.
+- **Several warehouse connections:** let one project query more than one database or warehouse.
+- **Separate projects:** give the data its own project, with its own content and access.
+
+## What has to share a connection or a project
+
+Two limits decide most cases:
+
+- **A join needs one connection.** A [join](/semantic-layer/joins) runs inside one SQL query, so both models have to be queryable through the same warehouse connection.
+- **Content stays in its project.** A dashboard uses charts from its own project, a [merge query](/explore/merge-queries#before-you-start) combines explores from one project, and each AI agent works in one project. See [what each project keeps separate](/workspace-admin/manage-projects#what-each-project-keeps-separate).
+
+If people need two datasets in the same query, the data has to be behind one connection. If they need them on the same dashboard, it has to be in one project.
+
+## Choose a setup
+
+Answer these questions in order and use the first setup that fits:
+
+1. **Can the warehouse account on your connection already query the new tables?** Tables in another schema, database, or BigQuery dataset often qualify. Use [the same connection](#the-same-connection).
+2. **Are the models in another dbt project on the same warehouse?** Use [several dbt sources](#several-dbt-sources).
+3. **Is the data in a database or warehouse your connection can't reach, and do people need it on the same dashboards as the rest?** Use [several warehouse connections](#several-warehouse-connections) if your project can switch to them.
+4. **Does the data have its own audience and its own content, or is there no other way to connect it?** Use [separate projects](#separate-projects).
+
+A different audience isn't a reason for a new project by itself. [Spaces](/explore/spaces), project roles, and [user attributes](/workspace-admin/user-attributes) separate what groups see inside one project.
+
+## The same connection
+
+You keep one dbt project and one warehouse connection, and add the new tables as models.
+
+Choose it when the account on your warehouse connection can query the new tables in the same SQL statement as the tables you already use. That often covers a second schema, another database in the same warehouse account, or another BigQuery dataset, so check it before you plan a second connection.
+
+To set it up, grant the connection's warehouse account read access to the tables, add them to your dbt project as models, and deploy.
+
+What to expect:
+
+- The new models appear as explores next to the rest, and you can [join](/semantic-layer/joins) them to existing models.
+- Joined models can be in different schemas or databases. Whether one query can read both is up to your warehouse.
+- On BigQuery, every query from the connection runs in one [location](/integrations/connect-project#bigquery), so datasets you join have to be in that location.
+- Everyone who can explore in the project can explore the new models. To limit that, use [user attributes](/workspace-admin/user-attributes#using-user-attributes-in-lightdash).
+
+## Several dbt sources
+
+One Lightdash project connects to more than one dbt project. Lightdash compiles each one and merges the results into one set of explores.
+
+Choose it when teams own separate dbt projects on the same warehouse and people explore across them. It suits a monorepo split into several dbt projects, or a shared dbt project next to team projects.
+
+To set it up, see [Connecting multiple dbt sources](/integrations/dbt/projects#connecting-multiple-dbt-sources).
+
+What to expect:
+
+- A model in one source can join a model in another with a Lightdash join, but dbt [`ref()` doesn't cross sources](/integrations/dbt/projects#refs-between-sources).
+- Model names have to be unique across every source. A [name collision](/integrations/dbt/projects#how-compilation-and-merging-works) fails the compile, and so does a dbt package installed in two sources.
+- [Every refresh](/integrations/dbt/projects#how-refreshes-work) compiles all the sources. If an additional source fails, the refresh still finishes and that source's explores stay as they were.
+- Additional sources connect through GitHub or Bitbucket only.
+- [Explore write-back](/integrations/dbt/projects#explore-write-back) isn't available once the project has an additional Git-backed source.
+
+## Several warehouse connections
+
+One project holds more than one warehouse connection. Each explore, SQL chart, and virtual view runs on one of them, and a dashboard can mix tiles from all of them.
+
+Choose it when one project needs data from a database or warehouse the first connection can't reach, and it's enough for charts from each to sit on the same dashboard.
+
+[Multiple warehouse connections](/workspace-admin/multiple-warehouse-connections) is experimental and has to be enabled for your organization. Read its [requirements and limits](/workspace-admin/multiple-warehouse-connections#requirements-and-limits) before you plan around it: only some warehouse types can switch, the switch is one way, and [mixing warehouse types](/workspace-admin/multiple-warehouse-connections#mix-warehouse-types) needs a second feature flag.
+
+What to expect:
+
+- A join between models on different connections is skipped. To combine results from two connections, use a [merge query](/explore/merge-queries).
+- To get explores on an extra connection, you [run an additional dbt source on it](/workspace-admin/multiple-warehouse-connections#run-a-dbt-source-on-another-connection), so the limits of [several dbt sources](#several-dbt-sources) apply too.
+- Content, spaces, and access stay in one project.
+
+If people need joins across the two databases, more connections won't help. Load the data into one warehouse, or connect Lightdash to a query engine that reaches both, such as [Trino](/integrations/connect-project#trino).
+
+## Separate projects
+
+Each project has its own dbt and warehouse connection, its own content, and its own access.
+
+Choose it when the data, the people, and the content don't overlap, such as a team with its own warehouse and its own dashboards. It's also what's left when the data can't join your first project in any of the ways above. If the reason is keeping audiences apart, read [A project per audience](/workspace-admin/warehouse-credentials#a-project-per-audience) first. It's rarely the right setup.
+
+To set it up, see [Creating multiple projects](/workspace-admin/manage-projects).
+
+What to expect:
+
+- Nothing joins, merges, or shares a dashboard across projects. People switch projects to see the other data.
+- Content that both projects need is copied, and keeping the copies in sync is up to you.
+- An [organization role](/workspace-admin/roles#organization-vs-project-roles) above **Member** applies in every project, and a project role can only add to it. To keep a project to one group, give everyone outside the group the **Member** organization role, and project roles only where they belong.
+- Each project compiles and validates on its own, so a change to a dbt project that two projects use has to be deployed to both.
+
+You don't need a second permanent project to test changes. A [preview project](/workflow/preview-projects) is a temporary copy of a project for that.
+
+## Change the setup later
+
+Charts and dashboards belong to one project, so changing the setup later means moving content:
+
+- **Between two projects:** copy charts and dashboards with [`lightdash download` and `lightdash upload`](/workflow/migrate-dashboards-between-projects), or [promote](/explore/promote-content) them when one project is the other's upstream project.
+- **Into a project with different models:** a chart only works where its explore and fields exist under the same names. Match the names in the target project before you copy, or [rename the references](/workflow/rename-models-and-fields) afterwards.
+- **Scheduled deliveries, alerts, and Google Sheets syncs:** promoting doesn't copy them. The CLI does when you [include them in the download](/workflow/content-as-code#scheduled-deliveries-alerts-and-google-sheets-syncs).
+- **Back from several warehouse connections:** you can remove extra connections once nothing uses them, but the app can't switch the project back.
+
+If you're unsure, start with one project. Splitting it later means copying content out. Merging two projects later also means making model names unique across both.
