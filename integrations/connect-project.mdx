@@ -33,7 +33,7 @@ Changing the warehouse connection doesn't change the tables in Explore. They sti
 
 ## 1. Connect to a warehouse
 
-Lightdash supports [BigQuery](#bigquery), [Postgres](#postgres), [Supabase](#supabase), [Redshift](#redshift), [Snowflake](#snowflake), [Databricks](#databricks), [Trino](#trino), [ClickHouse](#clickhouse), [DuckDB](#duckdb) and [Athena](#athena). If your warehouse isn't listed, you may still be able to connect to it through [Trino](#trino).
+Lightdash supports [BigQuery](#bigquery), [Postgres](#postgres), [Supabase](#supabase), [Redshift](#redshift), [Snowflake](#snowflake), [Databricks](#databricks), [Trino](#trino), [ClickHouse](#clickhouse), [DuckDB](#duckdb), [Athena](#athena) and [Microsoft Fabric](#microsoft-fabric). If your warehouse isn't listed, you may still be able to connect to it through [Trino](#trino).
 
 Give Lightdash read-only permissions so it can't change your data.
 
@@ -1489,6 +1489,85 @@ The number of times to retry failed queries. Default is 5.
 ##### Start of week
 
 This controls what day is the start of the week in Lightdash. `Auto` sets it to whatever the default is for your data warehouse. Or, you can customize it and select the day of the week from the drop-down menu. This will be taken into account when using 'WEEK' time interval in Lightdash.
+
+***
+
+### Microsoft Fabric
+
+<div className="feature-badges"><FeatureBadge label="Beta" /></div>
+
+<Info>
+  Microsoft Fabric is behind the `microsoft-fabric-warehouse` feature flag. Contact [Lightdash support](mailto:support@lightdash.com) to enable it for your organization. Self-hosted instances add `microsoft-fabric-warehouse` to `LIGHTDASH_ENABLE_FEATURE_FLAGS`.
+</Info>
+
+Lightdash connects to a Fabric warehouse, or to the SQL analytics endpoint of a lakehouse, as a Microsoft Entra service principal. Give the service principal read access to the warehouse, and make sure your Fabric tenant lets service principals use Fabric.
+
+A dbt project on Fabric needs dbt 1.11 or later. You can see more details in [dbt documentation](https://docs.getdbt.com/docs/core/connect-data-platform/fabric-setup).
+
+##### Host
+
+The SQL connection string of your warehouse or SQL analytics endpoint. You can copy it from the item's settings in Fabric.
+
+e.g. `xxxx.datawarehouse.fabric.microsoft.com`
+
+##### Database
+
+The name of your warehouse or lakehouse.
+
+##### Schema
+
+This is the default schema used by dbt to compile and run your dbt project, often `dbo`. You can find it in your local `profiles.yml` file:
+
+```yaml
+my-fabric-warehouse:
+  target: dev
+  outputs:
+    dev:
+      type: fabric
+      driver: ODBC Driver 18 for SQL Server
+      host: [hostname]
+      database: [database name]
+      schema: [dbt schema] # Look for this one!
+      authentication: ServicePrincipal
+      tenant_id: [tenant id]
+      client_id: [client id]
+      client_secret: [client secret]
+```
+
+##### Tenant ID
+
+The Microsoft Entra tenant ID of the service principal.
+
+##### Client ID
+
+The application (client) ID of the service principal.
+
+##### Client secret
+
+A client secret created for the service principal.
+
+##### Require users to provide their own credentials
+
+Each user adds the client ID and client secret of their own service principal as [personal warehouse credentials](/personal-settings/personal-warehouse-connections), and their queries run as that service principal. Project compilation still uses the credentials on the connection.
+
+##### Port
+
+The port of the SQL endpoint. The default is `1433`.
+
+##### Timeout in seconds
+
+If a query takes longer than this timeout to complete, then the query will be canceled.
+
+##### Start of week
+
+This controls what day is the start of the week in Lightdash. `Auto` sets it to whatever the default is for your data warehouse. Or, you can customize it and select the day of the week from the drop-down menu. This will be taken into account when using 'WEEK' time interval in Lightdash.
+
+#### Known limitations
+
+- Period-over-period comparisons, funnels, and table calculation functions that build arrays don't run on Fabric.
+- Text comparisons follow the collation of your warehouse, which is case-sensitive by default.
+- The connection has no data timezone setting.
+- Agents query with the project's credentials or a person's personal credentials. A shared agent account isn't available.
 
 ***
 
