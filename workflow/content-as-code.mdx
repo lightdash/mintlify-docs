@@ -571,11 +571,11 @@ access:
 | `access.projectMemberAccessRole` | Role granted to every project member (`viewer`, `editor`, `admin`), or `null` to grant no default project-wide access. |
 | `access.users` | Direct grants to human organization members, keyed by primary `email`. Each entry needs a `role` (`viewer`, `editor`, `admin`). Use `users: []` to explicitly clear direct user grants. |
 | `access.groups` | Direct grants to organization groups, keyed by exact, case-sensitive `name`. Each entry needs a `role`. Use `groups: []` to explicitly clear direct group grants. |
-| `access.serviceAccounts` | Optional. Direct grants to [service accounts](/workspace-admin/service-accounts), keyed by [`slug`](/workspace-admin/service-accounts#in-content-as-code). Each entry needs a `role`. Omit to keep the space's current service account grants. Use `serviceAccounts: []` to explicitly clear them. Listing an account requires an Enterprise license. |
+| `access.serviceAccounts` | Optional. Direct grants to [service accounts](/workspace-admin/service-accounts), keyed by [`slug`](/workspace-admin/service-accounts#in-content-as-code). Each entry needs a `role`. Omit to keep the space's current service account grants. Use `serviceAccounts: []` to explicitly clear them. |
 
 #### How access is applied on upload
 
-When `access` is present, the CLI replaces the space's **complete direct policy** — inheritance, the all-project-members role, direct users, and direct groups. Direct service account grants are replaced only when `access.serviceAccounts` is present. Empty arrays explicitly remove grants; effective inherited access and expanded group members are never serialized.
+When `access` is present, the CLI replaces the space's **complete direct policy** — inheritance, the all-project-members role, direct users, and direct groups. Empty arrays explicitly remove grants; effective inherited access and expanded group members are never serialized.
 
 - **Legacy files without `access`** never mutate permissions. They still update `spaceName` and other metadata, so the round-trip is safe on projects that haven't adopted the access contract yet.
 - **Non-portable identities** — users or groups that can't be safely resolved on the destination (missing primary email, deleted user, ambiguous group name, SCIM-owned identity that doesn't match) — cause the space to download as a legacy metadata-only file with a destructive-change warning rather than silently revoking access on the next upload. Re-uploading that file leaves the space's access unchanged.
@@ -1335,8 +1335,8 @@ An empty group is represented explicitly as `members: []`.
 | --- | --- |
 | `version` | Format version. Currently always `1`. |
 | `name` | The group's exact display name. This is the portable identity — a group is matched to an existing group by exact, case-sensitive name. Renaming a group in YAML creates a new group; the original group is left intact. |
-| `members` | List of primary email addresses. Every email must resolve to an existing, non-internal user in the destination organization before any mutation begins. Service accounts go in `serviceAccounts`. |
-| `serviceAccounts` | Optional. List of [service account](/workspace-admin/service-accounts) [slugs](/workspace-admin/service-accounts#in-content-as-code). Omit to keep the group's current service accounts. Use `serviceAccounts: []` to explicitly remove them. Omitted on download when the group has none. Listing an account requires an Enterprise license. |
+| `members` | List of primary email addresses. Every email must resolve to an existing, non-internal user in the destination organization before any mutation begins. |
+| `serviceAccounts` | Optional. List of [service account](/workspace-admin/service-accounts) [slugs](/workspace-admin/service-accounts#in-content-as-code). Omit to keep the group's current service accounts. Use `serviceAccounts: []` to explicitly remove them. |
 
 Group files exclude UUIDs, project roles, space access, AI-agent access, user attributes, and ownership metadata — those are managed in the UI.
 
@@ -1345,7 +1345,7 @@ Group files exclude UUIDs, project roles, space access, AI-agent access, user at
 Download writes every group and its membership to `lightdash/groups/*.yml`. Uploads reconcile each file:
 
 - **Created** — no group with that name exists, so a new group is created with the listed members.
-- **Updated** — the group exists and its membership set differs; the complete membership is replaced atomically. Service accounts are replaced only when the file includes `serviceAccounts`.
+- **Updated** — the group exists and its membership set differs; the complete membership is replaced atomically.
 - **Unchanged** — the group exists and its membership already matches the file.
 
 If any listed email or service account slug cannot be resolved in the destination organization, the group's mutation is rejected atomically — membership is never partially applied.
