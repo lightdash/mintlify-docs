@@ -18,11 +18,92 @@ This guide covers the setup requirements and best practices for deploying Lightd
 
 ## Accessing the Lightdash image
 
-The Lightdash image is available on [DockerHub](https://hub.docker.com/repository/docker/lightdash/lightdash/tags). Pin a specific version in production rather than `latest`:
+Ask your Lightdash contact for the release version and pull access to your preferred private registry. Use the same numbered version for the server and any [Cloud Run sandboxes](/self-host/customize-deployment/sandboxes#google-cloud-run-sandboxes-self-hosted-preview) you run. Each image has its own digest, a unique identifier for its contents.
+
+### Sign in to your registry
+
+Choose your registry and run its commands in Bash. Each example sets the server repository and the two optional sandbox repositories.
+
+For AWS or Google Cloud, ask your Lightdash contact for the registry's AWS account ID or Google Cloud project ID. Replace the placeholder, including the angle brackets, with that ID.
+
+<Tabs>
+<Tab title="Docker Hub">
+
+For an organization access token, paste the token at the password prompt. If you have access through a Docker Hub team, replace `lightdash` in the login command with your Docker ID.
 
 ```bash
-docker pull lightdash/lightdash:0.2248.3
+docker login --username lightdash
+
+server=lightdash/lightdash-private
+data_apps=lightdash/lightdash-data-app-sandbox-cloud-run-private
+python=lightdash/lightdash-python-sandbox-cloud-run-private
 ```
+
+</Tab>
+<Tab title="Amazon ECR">
+
+Give your Lightdash contact the ARN of the AWS role that pulls the images. Allow `ecr:GetAuthorizationToken` on `*` in the role's IAM policy. Grant [pull permissions](https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-policy-examples.html) on each repository you use. Sign in to Amazon ECR in Ireland.
+
+```bash
+registry="<LIGHTDASH_AWS_ACCOUNT_ID>.dkr.ecr.eu-west-1.amazonaws.com"
+aws ecr get-login-password --region eu-west-1 |
+  docker login --username AWS --password-stdin "$registry"
+
+server=$registry/lightdash/lightdash
+data_apps=$registry/lightdash/lightdash-data-app-sandbox-cloud-run
+python=$registry/lightdash/lightdash-python-sandbox-cloud-run
+```
+
+</Tab>
+<Tab title="Google Artifact Registry">
+
+Give your Lightdash contact the email address of the service account or user that pulls the images. A project ID alone doesn't identify the account. With that account active in the Google Cloud CLI, [configure Docker authentication](https://docs.cloud.google.com/artifact-registry/docs/docker/authentication).
+
+```bash
+gcloud auth configure-docker us-docker.pkg.dev
+
+registry="us-docker.pkg.dev/<LIGHTDASH_GCP_PROJECT_ID>/lightdash-private"
+server=$registry/lightdash
+data_apps=$registry/lightdash-data-app-sandbox-cloud-run
+python=$registry/lightdash-python-sandbox-cloud-run
+```
+
+</Tab>
+</Tabs>
+
+### Verify and pull a signed image
+
+Use [Cosign 3](https://docs.sigstore.dev/cosign/system_config/installation/), OpenSSL and Docker with Buildx. Download the [Lightdash public signing key](https://raw.githubusercontent.com/lightdash/mintlify-docs/main/self-host/lightdash-image-signing.pem) and calculate its SHA-256 fingerprint.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/lightdash/mintlify-docs/main/self-host/lightdash-image-signing.pem -o lightdash.pub &&
+  openssl pkey -pubin -in lightdash.pub -outform DER | openssl dgst -sha256
+```
+
+Confirm the fingerprint with your Lightdash contact through a separate trusted channel. Stop if it doesn't match.
+
+```text
+d10cb49b40def2584a56f09ec64deb7dff3a048c112c262a60bdc9c50e32b387
+```
+
+In the same shell, replace `3.556.1` with your release version. For a sandbox, replace `$server` with `$data_apps` or `$python`. Check the digest against the release notice or ask your Lightdash contact to confirm it.
+
+```bash
+version=3.556.1
+repository=$server
+digest=$(docker buildx imagetools inspect "$repository:$version" --format '{{.Manifest.Digest}}')
+echo "$digest"
+```
+
+Lightdash signs private images without publishing them to a public transparency log. The `--insecure-ignore-tlog` flag skips the log check. Cosign still checks the signature against the public key and the exact image digest.
+
+```bash
+image="$repository@$digest"
+cosign verify --key lightdash.pub --insecure-ignore-tlog "$image" &&
+  docker pull --platform linux/amd64 "$image"
+```
+
+The pull runs only if verification succeeds. If verification fails, stop and contact Lightdash support. Pin the verified digest in your deployment so it runs the image you checked.
 
 For the versioning policy, upgrade cadence, and how to rehearse upgrades in UAT, see [Upgrade your instance](/self-host/upgrading).
 
