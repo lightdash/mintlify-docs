@@ -314,7 +314,7 @@ Here's a table to help you understand what each join type means and how it trans
 | [right](#right) | right outer join | Returns all rows from the right table, and the matching rows from the left table. Non-matching rows will have NULL for left table's columns.                    |
 | [full](#full)   | full outer join  | Returns all rows when there is a match in either the left or right table records. Non-matching rows will have NULL for columns of the table that lacks a match. |
 
-### inner
+### `inner`
 
 An inner join returns rows that have matching values in both tables. For example, if you have a `users` table and a `subscriptions` table, an inner join would return only the users who have a subscription.
 
@@ -353,7 +353,7 @@ joins:
 ```
 </CodeGroup>
 
-### left
+### `left`
 
 A left join returns all rows from the left table (i.e. the model where you're adding the `join` to), and the matching rows from the right table (i.e. the model you've specified in `- join:`). Non-matching rows will have `NULL` for right table's columns. For example, if you have a `users` table and a `subscriptions` table, a left join would return all users, and the subscription information for users who have a subscription.
 
@@ -392,7 +392,7 @@ joins:
 ```
 </CodeGroup>
 
-### right
+### `right`
 
 A right join returns all rows from the right table (i.e. the model you've specified in `- join: `), and the matching rows from the left table (i.e. the model where you're adding the `join` to). Non-matching rows will have `NULL` for left table's columns. For example, if you have a `users` table and a `subscriptions` table, a right join would return all subscriptions, and the user information for users who have a subscription.
 
@@ -431,7 +431,7 @@ joins:
 ```
 </CodeGroup>
 
-### full
+### `full`
 
 A full join returns all rows when there is a match in either the left or right table records. Non-matching rows will have `NULL` for columns of the table that lacks a match. For example, if you have a `users` table and a `subscriptions` table, a full join would return all users and all subscriptions, and the subscription information for users who have a subscription.
 
@@ -482,7 +482,7 @@ joins:
   Make sure that you consider the direction of the join when defining the relationship. If you incorrectly define the join relationship, you will be affected by fanouts.
 </Warning>
 
-##### The following join relationships are supported:
+The following join relationships are supported:
 
 - `one-to-many` - Starting table has 1 record, joined table has many matches
 - `many-to-one` - Starting table has many records, joined table has 1 match
@@ -490,30 +490,49 @@ joins:
 - `many-to-many` - Multiple records in the starting table match multiple records in the joined table
 
 <Accordion title="Helpful Steps for Determining Join Relationships">
-  #### Step 1: Identify your starting table
 
-  Which table are you joining FROM? Direction matters: `Accounts` joining to `Users` (one-to-many) is completely different from users joining to accounts (many-to-one), even though it's the same data.
+### Step 1: identify your starting table
 
-  #### Step 2: Count the expected matches and name the join relationship
+Which table are you joining FROM? Direction matters: `Accounts` joining to `Users` (one-to-many) is completely different from users joining to accounts (many-to-one), even though it's the same data.
 
-  For any record in your starting table, ask: "How many matching records will I find in the table I'm joining to and vice versa?" Refer to the supported join relationships listed above.
+#### Step 2: count the expected matches and name the join relationship
 
-  The examples below detail some more complex join relationships:
+For any record in your starting table, ask: "How many matching records will I find in the table I'm joining to and vice versa?" Refer to the supported join relationships listed above.
 
-  ##### Chained Join Example
+The examples below detail some more complex join relationships:
 
-  Don't try to figure out `Accounts` → `Users` → `Tracks` all at once. Analyze each join separately:
+##### Chained join example
 
-  - First: `Accounts` → `Users` (one-to-many)
-  - Then: `Users` → `Tracks` (one-to-many)
-  - Overall result: `Accounts` → `Tracks` (one-to-many)
+Don't try to figure out `Accounts` → `Users` → `Tracks` all at once. Analyze each join separately:
 
-  The `accounts.yml` file will look like this:
+- First: `Accounts` → `Users` (one-to-many)
+- Then: `Users` → `Tracks` (one-to-many)
+- Overall result: `Accounts` → `Tracks` (one-to-many)
 
-  <CodeGroup>
-  ```yaml dbt v1.9 and earlier
-    models:
-      - name: accounts
+The `accounts.yml` file will look like this:
+
+<CodeGroup>
+```yaml dbt v1.9 and earlier
+  models:
+    - name: accounts
+      meta:
+        primary_key: account_id
+        description: List of all customer and prospective customer Accounts pulled from our CRM
+        joins:
+          - join: users
+            relationship: one-to-many
+            sql_on: ${accounts.account_id} = ${users.account_id}
+            type: left
+          - join: tracks
+            relationship: one-to-many
+            sql_on: ${users.user_id} = ${tracks.user_id}
+            type: left
+```
+
+```yaml dbt v1.10+ and Fusion
+  models:
+    - name: accounts
+      config:
         meta:
           primary_key: account_id
           description: List of all customer and prospective customer Accounts pulled from our CRM
@@ -526,55 +545,55 @@ joins:
               relationship: one-to-many
               sql_on: ${users.user_id} = ${tracks.user_id}
               type: left
-  ```
+```
 
-  ```yaml dbt v1.10+ and Fusion
-    models:
-      - name: accounts
-        config:
-          meta:
-            primary_key: account_id
-            description: List of all customer and prospective customer Accounts pulled from our CRM
-            joins:
-              - join: users
-                relationship: one-to-many
-                sql_on: ${accounts.account_id} = ${users.account_id}
-                type: left
-              - join: tracks
-                relationship: one-to-many
-                sql_on: ${users.user_id} = ${tracks.user_id}
-                type: left
-  ```
+```yaml Lightdash YAML
+type: model
+name: accounts
 
-  ```yaml Lightdash YAML
-  type: model
-  name: accounts
+primary_key: account_id
+description: List of all customer and prospective customer Accounts pulled from our CRM
 
-  primary_key: account_id
-  description: List of all customer and prospective customer Accounts pulled from our CRM
+joins:
+  - join: users
+    relationship: one-to-many
+    sql_on: ${accounts.account_id} = ${users.account_id}
+    type: left
+  - join: tracks
+    relationship: one-to-many
+    sql_on: ${users.user_id} = ${tracks.user_id}
+    type: left
+```
+</CodeGroup>
 
-  joins:
-    - join: users
-      relationship: one-to-many
-      sql_on: ${accounts.account_id} = ${users.account_id}
-      type: left
-    - join: tracks
-      relationship: one-to-many
-      sql_on: ${users.user_id} = ${tracks.user_id}
-      type: left
-  ```
-  </CodeGroup>
+The above setup will consider both `Accounts` and `Users` as being susceptible to fanouts and these would be handled accordingly. When you chain two one-to-many relationships, you get a one-to-many relationship from your starting table to your final table (`Accounts` can have many `Tracks`).
 
-  The above setup will consider both `Accounts` and `Users` as being susceptible to fanouts and these would be handled accordingly. When you chain two one-to-many relationships, you get a one-to-many relationship from your starting table to your final table (`Accounts` can have many `Tracks`).
+Note that if I wanted to join `Users` and `Accounts` onto the `Tracks`, where `Tracks` is the starting model, the direction of the relationship would look different:
 
-  Note that if I wanted to join `Users` and `Accounts` onto the `Tracks`, where `Tracks` is the starting model, the direction of the relationship would look different:
+The `tracks.yml` model would look like this:
 
-  The `tracks.yml` model would look like this:
+<CodeGroup>
+```yaml dbt v1.9 and earlier
+  models:
+    - name: tracks
+      meta:
+        primary_key: account_id
+        description: List of all customer and prospective customer Accounts pulled from our CRM
+        joins:
+          - join: users
+            relationship: many-to-one
+            sql_on: ${users.user_id} = ${tracks.user_id}
+            type: right
+          - join: accounts
+            relationship: many-to-one
+            sql_on: ${users.account_id} = ${accounts.account_id}
+            type: right
+```
 
-  <CodeGroup>
-  ```yaml dbt v1.9 and earlier
-    models:
-      - name: tracks
+```yaml dbt v1.10+ and Fusion
+  models:
+    - name: tracks
+      config:
         meta:
           primary_key: account_id
           description: List of all customer and prospective customer Accounts pulled from our CRM
@@ -587,78 +606,82 @@ joins:
               relationship: many-to-one
               sql_on: ${users.account_id} = ${accounts.account_id}
               type: right
-  ```
+```
 
-  ```yaml dbt v1.10+ and Fusion
-    models:
-      - name: tracks
-        config:
-          meta:
-            primary_key: account_id
-            description: List of all customer and prospective customer Accounts pulled from our CRM
-            joins:
-              - join: users
-                relationship: many-to-one
-                sql_on: ${users.user_id} = ${tracks.user_id}
-                type: right
-              - join: accounts
-                relationship: many-to-one
-                sql_on: ${users.account_id} = ${accounts.account_id}
-                type: right
-  ```
+```yaml Lightdash YAML
+type: model
+name: tracks
 
-  ```yaml Lightdash YAML
-  type: model
-  name: tracks
+primary_key: account_id
+description: List of all customer and prospective customer Accounts pulled from our CRM
 
-  primary_key: account_id
-  description: List of all customer and prospective customer Accounts pulled from our CRM
+joins:
+  - join: users
+    relationship: many-to-one
+    sql_on: ${users.user_id} = ${tracks.user_id}
+    type: right
+  - join: accounts
+    relationship: many-to-one
+    sql_on: ${users.account_id} = ${accounts.account_id}
+    type: right
+```
+</CodeGroup>
 
-  joins:
-    - join: users
-      relationship: many-to-one
-      sql_on: ${users.user_id} = ${tracks.user_id}
-      type: right
-    - join: accounts
-      relationship: many-to-one
-      sql_on: ${users.account_id} = ${accounts.account_id}
-      type: right
-  ```
-  </CodeGroup>
+##### Complex join example
 
-  ##### Complex Join Example
+We want to see all `Accounts` and all `Deals`, but we only want to see `Users` (and their associated event `Tracks`) for `Accounts` that have at least one `Deal` in the "Won" stage.
 
-  We want to see all `Accounts` and all `Deals`, but we only want to see `Users` (and their associated event `Tracks`) for `Accounts` that have at least one `Deal` in the "Won" stage.
+This join example is covered in [a dashboard on our demo site](https://demo.lightdash.com/projects/d496d901-a76d-4916-9eae-b81bc7337013/dashboards/471bc4ac-ef14-4efc-b972-7f8f0be18d18/view).
 
-  This join example is covered in our Demo site [here](https://demo.lightdash.com/projects/d496d901-a76d-4916-9eae-b81bc7337013/dashboards/471bc4ac-ef14-4efc-b972-7f8f0be18d18/view).
+This requires a complex join that involves 4 different tables.
 
-  This requires a complex join that involves 4 different tables.
+- First: `Accounts` → `Deals` (one-to-many)
+- Next: `Accounts` and `Deals` → `Users` (many-to-many) - each `Account`\+ `Deal` combination can be associated with many `Users` and each user can be associated with multiple `Deals`.
+- Then: `Users` → `Tracks` (one-to-many)
 
-  - First: `Accounts` → `Deals` (one-to-many)
-  - Next: `Accounts` and `Deals` → `Users` (many-to-many) - each `Account`\+ `Deal` combination can be associated with many `Users` and each user can be associated with multiple `Deals`.
-  - Then: `Users` → `Tracks` (one-to-many)
+A normal SQL join that does not account for fanouts would look like this:
 
-  A normal SQL join that does not account for fanouts would look like this:
+```sql
+select 
+  * 
+from  
+  accounts 
+  left join deals on 
+    accounts.account_id = deals.account_id
+  left join users on 
+    accounts.account_id = users.account_id and deals.stage ='Won'
+  left join tracks on 
+    users.user_id = tracks.user_id
+```
 
-  ```sql
-  select 
-    * 
-  from  
-    accounts 
-    left join deals on 
-      accounts.account_id = deals.account_id
-    left join users on 
-      accounts.account_id = users.account_id and deals.stage ='Won'
-    left join tracks on 
-      users.user_id = tracks.user_id
-  ```
+And the `accounts.yml` would look like this:
 
-  And the `accounts.yml` would look like this:
+<CodeGroup>
+```yaml dbt v1.9 and earlier
+  models:
+    - name: accounts
+      meta:
+        primary_key: account_id
+        description: List of all customer and prospective customer Accounts pulled from our CRM
+        joins:
+          - join: deals
+            relationship: one-to-many
+            sql_on: ${accounts.account_id} = ${deals.account_id}
+            type: left
+          - join: users
+            relationship: many-to-many
+            sql_on: ${accounts.account_id} = ${users.account_id} and ${deals.stage} = 'Won'
+            type: left
+          - join: tracks
+            relationship: one-to-many
+            sql_on: ${users.user_id} = ${tracks.user_id}
+            type: left
+```
 
-  <CodeGroup>
-  ```yaml dbt v1.9 and earlier
-    models:
-      - name: accounts
+```yaml dbt v1.10+ and Fusion
+  models:
+    - name: accounts
+      config:
         meta:
           primary_key: account_id
           description: List of all customer and prospective customer Accounts pulled from our CRM
@@ -675,62 +698,41 @@ joins:
               relationship: one-to-many
               sql_on: ${users.user_id} = ${tracks.user_id}
               type: left
-  ```
+```
 
-  ```yaml dbt v1.10+ and Fusion
-    models:
-      - name: accounts
-        config:
-          meta:
-            primary_key: account_id
-            description: List of all customer and prospective customer Accounts pulled from our CRM
-            joins:
-              - join: deals
-                relationship: one-to-many
-                sql_on: ${accounts.account_id} = ${deals.account_id}
-                type: left
-              - join: users
-                relationship: many-to-many
-                sql_on: ${accounts.account_id} = ${users.account_id} and ${deals.stage} = 'Won'
-                type: left
-              - join: tracks
-                relationship: one-to-many
-                sql_on: ${users.user_id} = ${tracks.user_id}
-                type: left
-  ```
+```yaml Lightdash YAML
+type: model
+name: accounts
 
-  ```yaml Lightdash YAML
-  type: model
-  name: accounts
+primary_key: account_id
+description: List of all customer and prospective customer Accounts pulled from our CRM
 
-  primary_key: account_id
-  description: List of all customer and prospective customer Accounts pulled from our CRM
+joins:
+  - join: deals
+    relationship: one-to-many
+    sql_on: ${accounts.account_id} = ${deals.account_id}
+    type: left
+  - join: users
+    relationship: many-to-many
+    sql_on: ${accounts.account_id} = ${users.account_id} and ${deals.stage} = 'Won'
+    type: left
+  - join: tracks
+    relationship: one-to-many
+    sql_on: ${users.user_id} = ${tracks.user_id}
+    type: left
+```
+</CodeGroup>
 
-  joins:
-    - join: deals
-      relationship: one-to-many
-      sql_on: ${accounts.account_id} = ${deals.account_id}
-      type: left
-    - join: users
-      relationship: many-to-many
-      sql_on: ${accounts.account_id} = ${users.account_id} and ${deals.stage} = 'Won'
-      type: left
-    - join: tracks
-      relationship: one-to-many
-      sql_on: ${users.user_id} = ${tracks.user_id}
-      type: left
-  ```
-  </CodeGroup>
+In this case, the fanout protection logic will consider metrics from all models to be susceptible to fanouts.
 
-  In this case, the fanout protection logic will consider metrics from all models to be susceptible to fanouts.
+#### Step 3: check for conditional joins
 
-  #### Step 3: Check for conditional joins
+Look for any AND conditions in your join logic (like and `${deals.stage} = 'Won'`). These can change your relationship from what you'd expect - a typical one-to-many might become many-to-many when you add conditions.
 
-  Look for any AND conditions in your join logic (like and `${deals.stage} = 'Won'`). These can change your relationship from what you'd expect - a typical one-to-many might become many-to-many when you add conditions.
+#### Step 4: validate with sample data
 
-  #### Step 4: Validate with sample data
+Pick one record from your starting table and manually trace through the joins. Count how many final records you get - this helps catch relationship mistakes before they cause problems.
 
-  Pick one record from your starting table and manually trace through the joins. Count how many final records you get - this helps catch relationship mistakes before they cause problems.
 </Accordion>
 
 ## Always join a table
@@ -1008,7 +1010,7 @@ Joins defined on one model are **not automatically available** when that model i
 
 For example, if `accounts` joins `deals` and `users` joins `accounts`, the `deals` join is **not** carried over to the `users` explore. Any dimension or metric on `accounts` that references a `deals` field (like `${deals.stage}`) will fail to compile when exploring from `users`.
 
-```
+```text
 users → accounts          ✅ works
 users → accounts → deals  ❌ not automatic
 ```
@@ -1019,7 +1021,7 @@ This commonly surfaces when you define a metric on one model using a dimension f
 
 There are three approaches, depending on your use case:
 
-**Option 1: Materialize the field in dbt (recommended)**
+#### Option 1: materialize the field in dbt (recommended)
 
 Compute the value as a real column in your dbt model so it has no cross-model dependency. This is the cleanest approach and avoids the issue entirely.
 
@@ -1031,7 +1033,7 @@ SELECT
 FROM accounts
 ```
 
-**Option 2: Add a chained join to the other explore**
+#### Option 2: add a chained join to the other explore
 
 Explicitly add the missing table as a chained join on any explore that needs it. This makes the referenced fields available in that context.
 
@@ -1071,7 +1073,7 @@ joins:
 ```
 </CodeGroup>
 
-**Option 3: Exclude the dependent metrics with `fields`**
+#### Option 3: exclude the dependent metrics with `fields`
 
 Use the [`fields` tag](#only-select-a-subset-of-fields-from-a-join) on the join to omit metrics that depend on unavailable tables. The metric won't be accessible in the explore, but the error is suppressed. Setting `hidden: true` on the metric doesn't do this: hidden fields are still compiled, so the error remains.
 
@@ -1165,7 +1167,7 @@ When joining tables in SQL, it can accidentally inflate your metrics if those ta
 
 When dealing with joins that might cause metric inflation, certain types of calculations remain safe to use.
 
-### Safe vs. risky metrics
+### Safe vs risky metrics
 
 These metrics stay accurate even when the data contains duplicates:
 
@@ -1180,171 +1182,177 @@ These metrics can give you the wrong answers:
 ### Common scenarios and what gets affected
 
 <AccordionGroup>
-  <Accordion title="Single one-to-many join">
-    **Example:** When you join an `organization` table to a `users` table, each organization can have multiple users.
+<Accordion title="Single one-to-many join">
 
-    In this scenario:
+**Example:** When you join an `organization` table to a `users` table, each organization can have multiple users.
 
-    ✅ **User metrics remain accurate** Since each user appears exactly once in the joined result, any metrics calculated on the user level (like average user age or total user count) will be correct.
+In this scenario:
 
-    ❌ **Organization metrics become inflated** - Each organization will appear multiple times in the result set (once for each associated user). This means organization-level metrics will be counted multiple times, leading to inflated results.
+✅ **User metrics remain accurate** Since each user appears exactly once in the joined result, any metrics calculated on the user level (like average user age or total user count) will be correct.
 
-    For example, if "ABC Corp" has 2 users, its org_total_users metric cannot be summed because it will be duplicated twice.
+❌ **Organization metrics become inflated** - Each organization will appear multiple times in the result set (once for each associated user). This means organization-level metrics will be counted multiple times, leading to inflated results.
 
-    **Raw tables**
+For example, if "ABC Corp" has 2 users, its org_total_users metric cannot be summed because it will be duplicated twice.
 
-    `organizations` table
+**Raw tables:**
 
-    | organization_id | organization_name | org_total_users |
-    | :-------------- | :---------------- | :-------------- |
-    | 1               | ABC Corp          | 2               |
-    | 2               | XYZ Ltd           | 3               |
+`organizations` table
 
-    `users` table
+| organization_id | organization_name | org_total_users |
+| :-------------- | :---------------- | :-------------- |
+| 1               | ABC Corp          | 2               |
+| 2               | XYZ Ltd           | 3               |
 
-    | organization_id | user_id | user_age |
-    | :-------------- | :------ | :------- |
-    | 1               | 100     | 57       |
-    | 1               | 200     | 13       |
-    | 2               | 300     | 20       |
-    | 2               | 400     | 30       |
-    | 2               | 500     | 19       |
+`users` table
 
-    **Joined Output**
+| organization_id | user_id | user_age |
+| :-------------- | :------ | :------- |
+| 1               | 100     | 57       |
+| 1               | 200     | 13       |
+| 2               | 300     | 20       |
+| 2               | 400     | 30       |
+| 2               | 500     | 19       |
 
-    Organizations are multiplied by the number of users
+**Joined output:**
 
-    | user_id | organization_id | org_total_users | user_age |
-    | :------ | :-------------- | :-------------- | :------- |
-    | 100     | 1               | 2               | 57       |
-    | 200     | 1               | 2               | 13       |
-    | 300     | 2               | 3               | 20       |
-    | 400     | 2               | 3               | 30       |
-    | 500     | 2               | 3               | 19       |
+Organizations are multiplied by the number of users
 
-    We cannot sum org_total_users on this joined table because it will be incorrect.
-  </Accordion>
-  <Accordion title="Chained one-to-many joins">
-    **Example:** When you create a chain of one-to-many relationships by joining `users` to their `orders`, and then `orders` to their support `tickets`.
+| user_id | organization_id | org_total_users | user_age |
+| :------ | :-------------- | :-------------- | :------- |
+| 100     | 1               | 2               | 57       |
+| 200     | 1               | 2               | 13       |
+| 300     | 2               | 3               | 20       |
+| 400     | 2               | 3               | 30       |
+| 500     | 2               | 3               | 19       |
 
-    In this scenario:
+We cannot sum org_total_users on this joined table because it will be incorrect.
 
-    ✅ **Ticket metrics remain accurate** - The final table (`tickets`) in the chain will have accurate metrics because each ticket appears exactly once in the result set.
+</Accordion>
+<Accordion title="Chained one-to-many joins">
 
-    ❌ **Upstream tables experience compounding inflation** - The further up the chain you go, the worse the inflation gets:
+**Example:** When you create a chain of one-to-many relationships by joining `users` to their `orders`, and then `orders` to their support `tickets`.
 
-    - **Order metrics become inflated** by the number of tickets per order. If Order #1001 has 3 support tickets, any metrics for this order (like order value) will be counted 3 times.
-    - **User metrics suffer even more inflation** as they're multiplied by the total number of tickets. If a user has 2 orders with 3 tickets each, user-level metrics (like lifetime value) will be counted 6 times in aggregate calculations.
+In this scenario:
 
-    For example, if the user Alice has 2 orders and each of these orders have 3 tickets, after joining `users` → `orders` → `tickets`, the result would look like:
+✅ **Ticket metrics remain accurate** - The final table (`tickets`) in the chain will have accurate metrics because each ticket appears exactly once in the result set.
 
-    **Raw tables**
+❌ **Upstream tables experience compounding inflation** - The further up the chain you go, the worse the inflation gets:
 
-    `users` table
+- **Order metrics become inflated** by the number of tickets per order. If Order #1001 has 3 support tickets, any metrics for this order (like order value) will be counted 3 times.
+- **User metrics suffer even more inflation** as they're multiplied by the total number of tickets. If a user has 2 orders with 3 tickets each, user-level metrics (like lifetime value) will be counted 6 times in aggregate calculations.
 
-    | user_id | user_name | user_age |
-    | :------ | :-------- | :------- |
-    | 1       | Alice     | 23       |
+For example, if the user Alice has 2 orders and each of these orders have 3 tickets, after joining `users` → `orders` → `tickets`, the result would look like:
 
-    `orders` table
+**Raw tables:**
 
-    | order_id | user_id | order_total_items |
-    | :------- | :------ | :---------------- |
-    | 1001     | 1       | 5                 |
-    | 2001     | 1       | 2                 |
+`users` table
 
-    `tickets` Table
+| user_id | user_name | user_age |
+| :------ | :-------- | :------- |
+| 1       | Alice     | 23       |
 
-    | order_id | ticket_id | ticket_time_to_first_response_mins |
-    | :------- | :-------- | :--------------------------------- |
-    | 1001     | A         | 8                                  |
-    | 1001     | B         | 62                                 |
-    | 1001     | C         | 47                                 |
-    | 2001     | D         | 5                                  |
-    | 2001     | E         | 1                                  |
-    | 2001     | F         | 89                                 |
+`orders` table
 
-    **Joined output**
+| order_id | user_id | order_total_items |
+| :------- | :------ | :---------------- |
+| 1001     | 1       | 5                 |
+| 2001     | 1       | 2                 |
 
-    Step 1: First Join users to orders
+`tickets` Table
 
-    | user_name | user_age | order_id | order_total_items |
-    | :-------- | :------- | :------- | :---------------- |
-    | Alice     | 23       | 1001     | 5                 |
-    | Alice     | 23       | 2001     | 2                 |
+| order_id | ticket_id | ticket_time_to_first_response_mins |
+| :------- | :-------- | :--------------------------------- |
+| 1001     | A         | 8                                  |
+| 1001     | B         | 62                                 |
+| 1001     | C         | 47                                 |
+| 2001     | D         | 5                                  |
+| 2001     | E         | 1                                  |
+| 2001     | F         | 89                                 |
 
-    Step 2: Join the result of step 1 to tickets
+**Joined output:**
 
-    <div className="sticky-first-col">
+Step 1: First Join users to orders
 
-    | user_name | order_id | ticket_id | user_age | order_total_items | ticket_time_to_first_response_mins |
-    | :-------- | :------- | :-------- | :------- | :---------------- | :--------------------------------- |
-    | Alice     | 1001     | A         | 23       | 5                 | 8                                  |
-    | Alice     | 1001     | B         | 23       | 5                 | 62                                 |
-    | Alice     | 1001     | C         | 23       | 5                 | 47                                 |
-    | Alice     | 2001     | D         | 23       | 2                 | 5                                  |
-    | Alice     | 2001     | E         | 23       | 2                 | 1                                  |
-    | Alice     | 2001     | F         | 23       | 2                 | 89                                 |
+| user_name | user_age | order_id | order_total_items |
+| :-------- | :------- | :------- | :---------------- |
+| Alice     | 23       | 1001     | 5                 |
+| Alice     | 23       | 2001     | 2                 |
 
-    </div>
+Step 2: Join the result of step 1 to tickets
 
-    Note that `users` and `orders` are duplicated but `tickets` are not, which means we can only safely apply aggregates to metrics on the `tickets` table.
-  </Accordion>
-  <Accordion title="Multiple one-to-many joins">
-    **Example:** When you join `users` → `orders` AND `users` → `tickets` (both `orders` and `tickets` relate to `users`, but not directly to each other)
+<div className="sticky-first-col">
 
-    This creates the most problematic data situation, when you join multiple one-to-many relationships that branch from the same table but aren't directly related to each other.
-    In this scenario:
+| user_name | order_id | ticket_id | user_age | order_total_items | ticket_time_to_first_response_mins |
+| :-------- | :------- | :-------- | :------- | :---------------- | :--------------------------------- |
+| Alice     | 1001     | A         | 23       | 5                 | 8                                  |
+| Alice     | 1001     | B         | 23       | 5                 | 62                                 |
+| Alice     | 1001     | C         | 23       | 5                 | 47                                 |
+| Alice     | 2001     | D         | 23       | 2                 | 5                                  |
+| Alice     | 2001     | E         | 23       | 2                 | 1                                  |
+| Alice     | 2001     | F         | 23       | 2                 | 89                                 |
 
-    ❌ **EVERY aggregate metric gets inflated due to the cartesian product effect**
+</div>
 
-    - **User metrics become massively inflated** by the product of `orders` × `tickets`. If a user has 5 orders and 10 support tickets, each user-level metric will be counted 50 times!
-    - **Order metrics get inflated** by the number of tickets the user has.
-    - **Ticket metrics get inflated** by the number of orders the user has.
+Note that `users` and `orders` are duplicated but `tickets` are not, which means we can only safely apply aggregates to metrics on the `tickets` table.
 
-    For example, if the user Alice has 2 orders and 3 tickets, after joining `users` to both `orders` and `tickets` separately, the result would look like:
+</Accordion>
+<Accordion title="Multiple one-to-many joins">
 
-    **Raw tables**
+**Example:** When you join `users` → `orders` AND `users` → `tickets` (both `orders` and `tickets` relate to `users`, but not directly to each other)
 
-    `users` table
+This creates the most problematic data situation, when you join multiple one-to-many relationships that branch from the same table but aren't directly related to each other.
+In this scenario:
 
-    | user_id | user_name | user_credit_amount |
-    | :------ | :-------- | :----------------- |
-    | 1       | Alice     | 100                |
+❌ **EVERY aggregate metric gets inflated due to the cartesian product effect**
 
-    `orders` table
+- **User metrics become massively inflated** by the product of `orders` × `tickets`. If a user has 5 orders and 10 support tickets, each user-level metric will be counted 50 times!
+- **Order metrics get inflated** by the number of tickets the user has.
+- **Ticket metrics get inflated** by the number of orders the user has.
 
-    | user_id | order_id | order_total_items |
-    | :------ | :------- | :---------------- |
-    | 1       | 1001     | 5                 |
-    | 1       | 2001     | 2                 |
+For example, if the user Alice has 2 orders and 3 tickets, after joining `users` to both `orders` and `tickets` separately, the result would look like:
 
-    `tickets` Table
+**Raw tables:**
 
-    | user_id | ticket_id | ticket_time_to_first_response_mins |
-    | :------ | :-------- | :--------------------------------- |
-    | 1       | A         | 8                                  |
-    | 1       | B         | 62                                 |
-    | 1       | C         | 47                                 |
+`users` table
 
-    **The cartesian product** - (every record is joined to every other record) of users, orders and tickets.
+| user_id | user_name | user_credit_amount |
+| :------ | :-------- | :----------------- |
+| 1       | Alice     | 100                |
 
-    <div className="sticky-first-col">
+`orders` table
 
-    | user_name | order_id | ticket_id | user_credit_amount | order_total_items | ticket_time_to_first_response_mins |
-    | :-------- | :------- | :-------- | :----------------- | :---------------- | :--------------------------------- |
-    | Alice     | 1001     | A         | 100                | 5                 | 8                                  |
-    | Alice     | 1001     | B         | 100                | 5                 | 62                                 |
-    | Alice     | 1001     | C         | 100                | 5                 | 47                                 |
-    | Alice     | 2001     | A         | 100                | 2                 | 8                                  |
-    | Alice     | 2001     | B         | 100                | 2                 | 62                                 |
-    | Alice     | 2001     | C         | 100                | 2                 | 47                                 |
+| user_id | order_id | order_total_items |
+| :------ | :------- | :---------------- |
+| 1       | 1001     | 5                 |
+| 1       | 2001     | 2                 |
 
-    </div>
+`tickets` Table
 
-    Note that there is duplication in `users`, `orders` and `tickets` records. We cannot apply aggregates on any metrics without deduplicating records.
-    This creates the worst-case scenario where no aggregate metric (`sum`, `count`, `avg`) is safe without explicit deduplication techniques.
-  </Accordion>
+| user_id | ticket_id | ticket_time_to_first_response_mins |
+| :------ | :-------- | :--------------------------------- |
+| 1       | A         | 8                                  |
+| 1       | B         | 62                                 |
+| 1       | C         | 47                                 |
+
+**The cartesian product** - (every record is joined to every other record) of users, orders and tickets.
+
+<div className="sticky-first-col">
+
+| user_name | order_id | ticket_id | user_credit_amount | order_total_items | ticket_time_to_first_response_mins |
+| :-------- | :------- | :-------- | :----------------- | :---------------- | :--------------------------------- |
+| Alice     | 1001     | A         | 100                | 5                 | 8                                  |
+| Alice     | 1001     | B         | 100                | 5                 | 62                                 |
+| Alice     | 1001     | C         | 100                | 5                 | 47                                 |
+| Alice     | 2001     | A         | 100                | 2                 | 8                                  |
+| Alice     | 2001     | B         | 100                | 2                 | 62                                 |
+| Alice     | 2001     | C         | 100                | 2                 | 47                                 |
+
+</div>
+
+Note that there is duplication in `users`, `orders` and `tickets` records. We cannot apply aggregates on any metrics without deduplicating records.
+This creates the worst-case scenario where no aggregate metric (`sum`, `count`, `avg`) is safe without explicit deduplication techniques.
+
+</Accordion>
 </AccordionGroup>
 
 ### Handling fanouts
@@ -1466,215 +1474,213 @@ LIMIT 500
 There are a few situations where Lightdash doesn't currently handle inflated metrics:
 
 <AccordionGroup>
-  <Accordion title="Two repeated columns unnested together">
-    For the `Repeated columns … are unnested together` query warning, see [Nested and repeated columns](/semantic-layer/nested-and-repeated-columns#query-warnings).
-  </Accordion>
-  <Accordion title="Metrics that reference a dimension from joined table">
-    When a metric in one table references a dimension from a joined table, Lightdash's fanout handling may not correctly deduplicate the results.
+<Accordion title="Two repeated columns unnested together">
 
-    **Example**
+For the `Repeated columns … are unnested together` query warning, see [Nested and repeated columns](/semantic-layer/nested-and-repeated-columns#query-warnings).
 
-    References in metric `sql`
+</Accordion>
+<Accordion title="Metrics that reference a dimension from joined table">
 
-    ```yaml
-    metrics:
-      total_amount:
-        type: sum
-        sql: ${amount}+${expenses.amount}
-    ```
+When a metric in one table references a dimension from a joined table, Lightdash's fanout handling may not correctly deduplicate the results.
 
-    **Recommendation**
+**Example:**
 
-    To avoid this limitation, consider moving this logic to your dbt models. By transforming your data in dbt first, you can pre-calculate these dimensions without needing to reference dimensions from joined tables in Lightdash.
-  </Accordion>
-  <Accordion title="Metrics that have a filter with a dimension from joined table">
-    Metrics that include filters based on dimensions from joined tables can also cause issues with Lightdash's fanout handling.
+References in metric `sql`
 
-    **Example**
+```yaml
+metrics:
+  total_amount:
+    type: sum
+    sql: ${amount}+${expenses.amount}
+```
 
-    ```yaml
-    metrics:
-      count_users:
-        type: count_distinct
-        filters:
-          - web_sessions.is_bot_user: false
-    ```
+**Recommendation:** To avoid this limitation, consider moving this logic to your dbt models. By transforming your data in dbt first, you can pre-calculate these dimensions without needing to reference dimensions from joined tables in Lightdash.
+
+</Accordion>
+<Accordion title="Metrics that have a filter with a dimension from joined table">
+
+Metrics that include filters based on dimensions from joined tables can also cause issues with Lightdash's fanout handling.
+
+**Example:**
+
+```yaml
+metrics:
+  count_users:
+    type: count_distinct
+    filters:
+      - web_sessions.is_bot_user: false
+```
 
 
-    **Recommendation**
+**Recommendation:** To avoid this limitation, consider moving this logic to your dbt models. By applying these filters in your dbt transformations, you can create pre-filtered metrics that don't require referencing dimensions from joined tables in Lightdash.
 
-    To avoid this limitation, consider moving this logic to your dbt models. By applying these filters in your dbt transformations, you can create pre-filtered metrics that don't require referencing dimensions from joined tables in Lightdash.
-  </Accordion>
-  <Accordion title="Metrics that have multiple levels of references">
-    Metrics that involve multiple levels of references or dependencies can be particularly challenging for Lightdash's fanout handling.
+</Accordion>
+<Accordion title="Metrics that have multiple levels of references">
 
-    **Example**
+Metrics that involve multiple levels of references or dependencies can be particularly challenging for Lightdash's fanout handling.
 
-    ```yaml
-    # orders.yml
-    metrics:
-      total_amount:
-        type: number
-        sql: ${amount}+${expenses.total_amount}
-    
-    # expenses.yml
-    metrics:
-      total_amount:
-        type: number
-        sql: ${amount}+${tariffs.amount}
-    ```
+**Example:**
 
-    **Recommendation**
+```yaml
+# orders.yml
+metrics:
+  total_amount:
+    type: number
+    sql: ${amount}+${expenses.total_amount}
 
-    To avoid this limitation, consider moving this complex logic to your dbt models. By pre-calculating these metrics in dbt, you can flatten the dependency chain and avoid the need for multi-level references between joined tables in Lightdash.
-  </Accordion>
-  <Accordion title="Rolledup metrics">
-    Rolledup metrics are pre-aggregated metrics that have already been calculated at a specific granularity in your data warehouse. When these metrics are used in queries that involve joins creating fanouts, they can become inflated because the pre-aggregated values get duplicated across the fanned-out rows.
+# expenses.yml
+metrics:
+  total_amount:
+    type: number
+    sql: ${amount}+${tariffs.amount}
+```
 
-    **Example: Orders and payments analysis**
+**Recommendation:** To avoid this limitation, consider moving this complex logic to your dbt models. By pre-calculating these metrics in dbt, you can flatten the dependency chain and avoid the need for multi-level references between joined tables in Lightdash.
 
-    Consider a scenario where you have an orders table with total_amount and a payments table with payment methods. For each order, you can have multiple payments with different methods:
+</Accordion>
+<Accordion title="Rolledup metrics">
 
-    **orders table:**
+Rolledup metrics are pre-aggregated metrics that have already been calculated at a specific granularity in your data warehouse. When these metrics are used in queries that involve joins creating fanouts, they can become inflated because the pre-aggregated values get duplicated across the fanned-out rows.
 
-    | order_id | total_amount |
-    | :------- | :----------- |
-    | 1001     | 100.00       |
-    | 1002     | 250.00       |
+**Example: orders and payments analysis.** Consider a scenario where you have an orders table with total_amount and a payments table with payment methods. For each order, you can have multiple payments with different methods:
 
-    **payments table:**
+**orders table:**
 
-    | payment_id | order_id | payment_method | amount |
-    | :--------- | :------- | :------------- | :----- |
-    | 1          | 1001     | cash           | 60.00  |
-    | 2          | 1001     | card           | 40.00  |
-    | 3          | 1002     | card           | 250.00 |
+| order_id | total_amount |
+| :------- | :----------- |
+| 1001     | 100.00       |
+| 1002     | 250.00       |
 
-    If you select payment method and average orders total_amount, the results are wrong because total_amount is a rolledup metric that can't be split by method:
+**payments table:**
 
-    | payment_method | avg_order_total |
-    | :------------- | :-------------- |
-    | cash           | 100.00          |
-    | card           | 175.00          |
+| payment_id | order_id | payment_method | amount |
+| :--------- | :------- | :------------- | :----- |
+| 1          | 1001     | cash           | 60.00  |
+| 2          | 1001     | card           | 40.00  |
+| 3          | 1002     | card           | 250.00 |
 
-    This is incorrect because:
+If you select payment method and average orders total_amount, the results are wrong because total_amount is a rolledup metric that can't be split by method:
 
-    - The cash average should reflect that cash was only used for part of order 1001 (\$100), but the query shows \$100 as if cash paid for the entire order
-    - The card average shows \$175 (average of \$100 and \$250), but this doesn't represent the actual relationship between card payments and order totals
+| payment_method | avg_order_total |
+| :------------- | :-------------- |
+| cash           | 100.00          |
+| card           | 175.00          |
 
-    The issue is that `total_amount` is a rolledup metric at the order level, but when joined with payments, it gets duplicated across payment methods, making it impossible to correctly analyze the relationship between payment methods and order totals.
+This is incorrect because:
 
-    **Best practices for rolledup metrics**
+- The cash average should reflect that cash was only used for part of order 1001 (\$100), but the query shows \$100 as if cash paid for the entire order
+- The card average shows \$175 (average of \$100 and \$250), but this doesn't represent the actual relationship between card payments and order totals
 
-    To avoid issues with rolledup metrics in joins that create fanouts:
+The issue is that `total_amount` is a rolledup metric at the order level, but when joined with payments, it gets duplicated across payment methods, making it impossible to correctly analyze the relationship between payment methods and order totals.
 
-    - **Avoid rolledup metrics when possible:** Instead of using pre-aggregated values, use the underlying detail-level data. For example, instead of using a pre-calculated `total_amount` at the order level, use individual payment amounts that can be properly aggregated.
-    - **Name rolledup metrics clearly:** If you must use rolledup metrics, give them descriptive names that indicate their pre-aggregated nature and limitations.
-    - **Provide clear descriptions:** Always include detailed descriptions in your dbt model's YAML that explain the metric's granularity and any limitations when used with joins.
+**Best practices for rolledup metrics.** To avoid issues with rolledup metrics in joins that create fanouts:
 
-    <CodeGroup>
-    ```yaml dbt v1.9 and earlier
-        models:
-          - name: orders
-            columns:
-              - name: total_amount
-                meta:
-                  metrics:
-                    total_order_amount:
-                      type: sum
-                      description: 'Pre-aggregated total amount per order. Cannot be meaningfully split by payment method or other transaction-level dimensions.'
-    ```
+- **Avoid rolledup metrics when possible:** Instead of using pre-aggregated values, use the underlying detail-level data. For example, instead of using a pre-calculated `total_amount` at the order level, use individual payment amounts that can be properly aggregated.
+- **Name rolledup metrics clearly:** If you must use rolledup metrics, give them descriptive names that indicate their pre-aggregated nature and limitations.
+- **Provide clear descriptions:** Always include detailed descriptions in your dbt model's YAML that explain the metric's granularity and any limitations when used with joins.
 
-    ```yaml dbt v1.10+ and Fusion
-        models:
-          - name: orders
-            columns:
-              - name: total_amount
-                config:
-                  meta:
-                    metrics:
-                      total_order_amount:
-                        type: sum
-                        description: 'Pre-aggregated total amount per order. Cannot be meaningfully split by payment method or other transaction-level dimensions.'
-    ```
+<CodeGroup>
+```yaml dbt v1.9 and earlier
+    models:
+      - name: orders
+        columns:
+          - name: total_amount
+            meta:
+              metrics:
+                total_order_amount:
+                  type: sum
+                  description: 'Pre-aggregated total amount per order. Cannot be meaningfully split by payment method or other transaction-level dimensions.'
+```
 
-    ```yaml Lightdash YAML
-    type: model
-    name: orders
+```yaml dbt v1.10+ and Fusion
+    models:
+      - name: orders
+        columns:
+          - name: total_amount
+            config:
+              meta:
+                metrics:
+                  total_order_amount:
+                    type: sum
+                    description: 'Pre-aggregated total amount per order. Cannot be meaningfully split by payment method or other transaction-level dimensions.'
+```
 
-    dimensions:
-      - name: total_amount
+```yaml Lightdash YAML
+type: model
+name: orders
 
-    metrics:
-      total_order_amount:
-        type: sum
-        sql: ${TABLE}.total_amount
-        description: 'Pre-aggregated total amount per order. Cannot be meaningfully split by payment method or other transaction-level dimensions.'
-    ```
-    </CodeGroup>
-  </Accordion>
-  <Accordion title="Intentional fanouts">
-    In some business scenarios, fanouts are actually desired and represent real data relationships. A common example is when you need to calculate per-user fees or charges.
+dimensions:
+  - name: total_amount
 
-    **Example: Per-user billing**
+metrics:
+  total_order_amount:
+    type: sum
+    sql: ${TABLE}.total_amount
+    description: 'Pre-aggregated total amount per order. Cannot be meaningfully split by payment method or other transaction-level dimensions.'
+```
+</CodeGroup>
 
-    Consider a scenario with accounts, users, and per-user fees where different accounts pay different rates:
+</Accordion>
+<Accordion title="Intentional fanouts">
 
-    **accounts table:**
+In some business scenarios, fanouts are actually desired and represent real data relationships. A common example is when you need to calculate per-user fees or charges.
 
-    | account_id | account_name |
-    | :--------- | :----------- |
-    | 1          | TechCorp     |
-    | 2          | StartupXYZ   |
+**Example: per-user billing.** Consider a scenario with accounts, users, and per-user fees where different accounts pay different rates:
 
-    **users table:**
+**accounts table:**
 
-    | user_id | account_id | user_name |
-    | :------ | :--------- | :-------- |
-    | 101     | 1          | Alice     |
-    | 102     | 1          | Bob       |
-    | 201     | 2          | David     |
+| account_id | account_name |
+| :--------- | :----------- |
+| 1          | TechCorp     |
+| 2          | StartupXYZ   |
 
-    **fees table:**
+**users table:**
 
-    | account_id | fee_type     | per_user_amount |
-    | :--------- | :----------- | :-------------- |
-    | 1          | Support Fee  | 80.00           |
-    | 1          | Training Fee | 120.00          |
-    | 2          | Support Fee  | 50.00           |
-    | 2          | Training Fee | 75.00           |
+| user_id | account_id | user_name |
+| :------ | :--------- | :-------- |
+| 101     | 1          | Alice     |
+| 102     | 1          | Bob       |
+| 201     | 2          | David     |
 
-    When you join these tables:
+**fees table:**
 
-    ```sql
-    SELECT 
-      a.account_name, 
-      u.user_name, 
-      f.fee_type, 
-      f.per_user_amount
-    FROM 
-      accounts a
-      LEFT JOIN users u ON a.account_id = u.account_id
-      LEFT JOIN fees f ON a.account_id = f.account_id;
-    ```
+| account_id | fee_type     | per_user_amount |
+| :--------- | :----------- | :-------------- |
+| 1          | Support Fee  | 80.00           |
+| 1          | Training Fee | 120.00          |
+| 2          | Support Fee  | 50.00           |
+| 2          | Training Fee | 75.00           |
 
-    The resulting fanout is exactly what you want for billing:
+When you join these tables:
 
-    | account_name | user_name | fee_type     | per_user_amount |
-    | :----------- | :-------- | :----------- | :-------------- |
-    | TechCorp     | Alice     | Support Fee  | 80.00           |
-    | TechCorp     | Alice     | Training Fee | 120.00          |
-    | TechCorp     | Bob       | Support Fee  | 80.00           |
-    | TechCorp     | Bob       | Training Fee | 120.00          |
-    | StartupXYZ   | David     | Support Fee  | 50.00           |
-    | StartupXYZ   | David     | Training Fee | 75.00           |
+```sql
+SELECT 
+  a.account_name, 
+  u.user_name, 
+  f.fee_type, 
+  f.per_user_amount
+FROM 
+  accounts a
+  LEFT JOIN users u ON a.account_id = u.account_id
+  LEFT JOIN fees f ON a.account_id = f.account_id;
+```
 
-    In this case, each row represents a real charge, and the total billing (TechCorp pays \$400, StartupXYZ pays \$125) is correctly calculated by summing all rows.
+The resulting fanout is exactly what you want for billing:
 
-    **Handling intentional fanouts**
+| account_name | user_name | fee_type     | per_user_amount |
+| :----------- | :-------- | :----------- | :-------------- |
+| TechCorp     | Alice     | Support Fee  | 80.00           |
+| TechCorp     | Alice     | Training Fee | 120.00          |
+| TechCorp     | Bob       | Support Fee  | 80.00           |
+| TechCorp     | Bob       | Training Fee | 120.00          |
+| StartupXYZ   | David     | Support Fee  | 50.00           |
+| StartupXYZ   | David     | Training Fee | 75.00           |
 
-    Lightdash does not currently provide a built-in way to explicitly handle intentional fanouts. Using intentional fanouts can cause issues when defining other table relationships and may conflict with Lightdash's automatic fanout handling.
+In this case, each row represents a real charge, and the total billing (TechCorp pays \$400, StartupXYZ pays \$125) is correctly calculated by summing all rows.
 
-    We recommend always use fanout protection for joins. When you actually want a fanout (like per-user billing), create a dedicated dbt model that handles the logic and gets your data to the right granularity first. Then use that model in Lightdash.
-  </Accordion>
+**Handling intentional fanouts.** Lightdash does not currently provide a built-in way to explicitly handle intentional fanouts. Using intentional fanouts can cause issues when defining other table relationships and may conflict with Lightdash's automatic fanout handling.
+
+We recommend always use fanout protection for joins. When you actually want a fanout (like per-user billing), create a dedicated dbt model that handles the logic and gets your data to the right granularity first. Then use that model in Lightdash.
+
+</Accordion>
 </AccordionGroup>
