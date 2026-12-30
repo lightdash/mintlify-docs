@@ -24,18 +24,17 @@ The Lightdash CLI requires Node, NPM, and the [dbt core](https://docs.getdbt.com
 
 ### Known limitations when using dbt cloud CLI
 
-**Warehouse credentials dependency for some commands**
+#### Warehouse credentials dependency for some commands
 
 Affected commands: `lightdash generate`, `lightdash preview` and `lightdash start-preview`
 
 These commands rely on the warehouse credentials from the active project, as the dbt Cloud CLI does not expose credentials directly. Ensure the project's credentials have access to all development and staging schemas.
 
-**Empty warehouse credentials for new projects**
+#### Empty warehouse credentials for new projects
 
-Affected commands:  `lightdash deploy --create`
+Affected commands: `lightdash deploy --create`
 
 When using this command to create a new project that is not a preview, the warehouse credentials will not be populated automatically. Users must update the warehouse credentials manually in the project settings page after the project is created.
-
 
 ## Global options
 
@@ -133,15 +132,14 @@ These options apply to `lightdash deploy`, `lightdash preview`, and `lightdash s
   - 0 (Monday) to 6 (Sunday)
 - `--source <name>` (deprecated)
   - The dbt source to deploy, by name. Its explores use that source's warehouse connection. Lightdash infers the source from your dbt project; use this flag only if the deploy is rejected because the source cannot be inferred. Overrides [`lightdash config set-source`](#lightdash-config-set-source). See [multiple warehouse connections](/workspace-admin/multiple-warehouse-connections#deploy-from-the-cli).
-- `--use-batched-deploy`
-  - (default: false)
-  - Deploy explores in batches instead of a single request. Useful for large projects that exceed payload size limits
+- `--no-batched-deploy`
+  - Upload every explore in a single request. By default, the CLI uploads explores in batches, which keeps a large project under the request size limit. `--use-batched-deploy` is still accepted and has no effect.
 - `--batch-size [number]`
   - (default: 50)
-  - Number of explores to include in each batch when using batched deploy
+  - Number of explores to include in each batch, from 1 to 1000
 - `--parallel-batches [number]`
   - (default: 1)
-  - Number of batches to upload in parallel when using batched deploy. Use with caution as higher values may overwhelm the server
+  - Number of batches to upload in parallel, from 1 to 50. Use with caution as higher values may overwhelm the server
 
 ### Preview options
 
@@ -159,7 +157,7 @@ These options apply to `lightdash preview` and `lightdash start-preview`.
   - (default: false)
   - Skip copying content from the source project
 - `--combine-manifest <path-or-url>`
-  - Path or http(s) URL to an additional dbt `manifest.json`. Models present in this file but missing from the preview-generated manifest are merged in so the preview reflects the full project even when dbt was only run on a subset of models. The preview-generated manifest always wins on conflicts. URLs (for example, a presigned S3 URL) are fetched at runtime so the manifest does not need to be downloaded first. Passing this overrides the manifest the CLI would otherwise fetch from Lightdash.
+  - Path or http(s) URL to an additional dbt `manifest.json`, such as the manifest of another dbt project. Compiled models present in this file but missing from the preview-generated manifest are merged in, so the file has to come from `dbt compile`, `dbt run` or `dbt build`. The preview-generated manifest lists every model in your local dbt project, including models outside a `--select`, so the flag doesn't add the unselected models of that project back. The preview-generated manifest always wins on conflicts. URLs (for example, a presigned S3 URL) are fetched at runtime so the manifest does not need to be downloaded first. Passing this overrides the manifest the CLI would otherwise fetch from Lightdash.
 - `--no-combine`
   - (default: false)
   - Skip fetching the upstream project's manifest from Lightdash. By default the CLI fetches it and merges it into the preview, which is what makes models from a project's other [dbt sources](/integrations/dbt/projects#connecting-multiple-dbt-sources) appear in the preview. Use this to preview only your local repo's models. Ignored when `--combine-manifest` is set.
@@ -281,14 +279,16 @@ These dbt flags work with Lightdash commands that support dbt options. [Read the
 - `--target [name]`
 - `--no-version-check`
 - `--state [state]`
+  - A local directory that holds a dbt `manifest.json`, such as the artifacts of your last production run. The CLI passes the path to dbt and doesn't download a manifest from Lightdash.
 - `--full-refresh`
-- `--defer` (works with `lightdash preview` and `lightdash compile`)
+- `--defer` (works with `lightdash compile`, `lightdash deploy`, `lightdash preview` and `lightdash start-preview`)
 
 #### `--defer`
 
 `--defer` is commonly paired with `--state` and `--select state:modified+` to limit a preview to changed models. The behavior below is specific to how Lightdash builds the explore list and differs from a plain `dbt build --defer`.
 
 - `--defer` only resolves Lightdash-joined upstream models against the prod state manifest. It does not promote arbitrary unmodified models from the state manifest into the preview as standalone explores. With `--select state:modified+`, the preview contains the modified models (compiled to the dev/CI schema), their downstream models, and any models referenced through Lightdash join configs (deferred to the prod relations). Standalone `tag:lightdash` models that are not joined to a modified model will not appear. This is the scope of the fix shipped in [lightdash/lightdash#20672](https://github.com/lightdash/lightdash/pull/20672).
+- Joins are followed from the selected models outwards. A model that declares a join to a selected model, but isn't selected itself, isn't added to the preview. Add it to `--select`.
 - **Do not pass `--favor-state` to preview workflows.** `--favor-state` makes selected nodes prefer the prod relation over the freshly built dev relation, which silently routes the modified model back to stale prod data — the opposite of the intent of a PR preview.
 - **The comma in dbt's `--select` is `AND`, not `OR`.** `--select 'tag:lightdash,state:modified+'` resolves to "modified models that are also tagged `lightdash`", which usually narrows to one or two explores rather than the broader set most users expect. Use space-separated arguments (`--select tag:lightdash state:modified+`) for `OR`.
 
@@ -344,6 +344,7 @@ For examples and command-specific options, click through the command in the tabl
 |[`lightdash lint`](/workflow/cli/reference#lightdash-lint)                             | Validate Lightdash Code files against JSON schemas                                 |
 |[`lightdash pre-aggregate-audit`](/workflow/cli/reference#lightdash-pre-aggregate-audit) | Audit pre-aggregate hit/miss coverage for one or every dashboard                |
 |[`lightdash pre-aggregate-check-external`](/workflow/cli/reference#lightdash-pre-aggregate-check-external) | Print and verify the column contract for external pre-aggregates |
+
 ---
 
 ### `lightdash login`
@@ -365,8 +366,7 @@ lightdash login [URL]
   - For logging in with an access token (common for SSO users)
   - Exclude this to log in with email and password
 - `--project <project uuid>`
-  - Select a project by UUID after login (must be valid UUID) 
-
+  - Select a project by UUID after login (must be valid UUID)
 
 **Examples:**
 
@@ -699,7 +699,6 @@ All standard [dbt options](#dbt-options) work with `lightdash start-preview`.
 
 **Re-running `lightdash start-preview` refreshes the expiration.** If the named preview already exists, `expires_at` is recomputed from the moment of the re-run using the same rules as a fresh preview (bounded by the upstream project's default and maximum). Omitting `--expires-in` on a re-run resets the expiration to the upstream project's default — a re-run is treated as confirmation that the preview is still in use.
 
-
 ### `lightdash stop-preview`
 
 Shuts down a preview project that was created with [`lightdash start-preview`](#lightdash-start-preview).
@@ -740,14 +739,13 @@ For native projects, see [Deploy Lightdash YAML](/semantic-layer/yaml#step-4-dep
 - `--create [project_name]`
   - Create a new project. If a project name is not provided, you'll be prompted for one on creation
 - `--combine-manifest <path-or-url>`
-  - Path or http(s) URL to an additional dbt `manifest.json`. Models present in this file but missing from the deploy-generated manifest are merged in so the deploy reflects the full project even when dbt was only run on a subset of models. The deploy-generated manifest always wins on conflicts. URLs (for example, a presigned S3 URL) are fetched at runtime so the manifest does not need to be downloaded first. Unlike `preview` and `start-preview`, `deploy` never fetches a manifest from Lightdash on its own, so this flag is the only way to combine one.
+  - Path or http(s) URL to an additional dbt `manifest.json`, such as the manifest of another dbt project. Compiled models present in this file but missing from the deploy-generated manifest are merged in, so the file has to come from `dbt compile`, `dbt run` or `dbt build`. The deploy-generated manifest lists every model in your local dbt project, including models outside a `--select`, so the flag doesn't add the unselected models of that project back. The deploy-generated manifest always wins on conflicts. URLs (for example, a presigned S3 URL) are fetched at runtime so the manifest does not need to be downloaded first. Unlike `preview` and `start-preview`, `deploy` never fetches a manifest from Lightdash on its own, so this flag is the only way to combine one.
 - `--disable-timestamp-conversion [true|false]`
   - (default: false)
   - Snowflake only. Disable converting timestamps to UTC. Only honored together with `--create`; the value is persisted to the new project. When deploying to an existing project, the flag is ignored with a warning and the saved project setting is used instead.
 - `--prune`
   - (default: false)
   - Remove every explore that the deploy doesn't upload, so the project holds exactly the selected models. See [Partial deploys](#partial-deploys).
-
 
 **Examples:**
 
@@ -757,22 +755,16 @@ Create a new project that uses the `production` credentials from your local dbt 
 lightdash deploy --create --target production
 ```
 
-Deploy a large project with many explores using batched deploy:
+Deploy a large project with bigger batches, uploaded in parallel:
 
 ```bash
-lightdash deploy --use-batched-deploy
+lightdash deploy --batch-size 100 --parallel-batches 3
 ```
 
-Deploy with custom batch settings for very large projects:
+Deploy this dbt project together with the compiled models of another dbt project:
 
 ```bash
-lightdash deploy --use-batched-deploy --batch-size 100 --parallel-batches 3
-```
-
-Deploy a subset of models while keeping the rest of the project intact by merging in an existing manifest:
-
-```bash
-lightdash deploy --select "tag:marketing" --combine-manifest ./prod-manifest.json
+lightdash deploy --combine-manifest ../upstream/target/manifest.json
 ```
 
 #### Partial deploys
@@ -785,8 +777,7 @@ To make the project match the selection, add `--prune`. The deploy removes every
 lightdash deploy --select tag:lightdash --prune
 ```
 
-Charts built on a removed explore break, the same as after a full deploy, and show in the [validator](/workflow/validating-your-content). The CLI refuses `--prune` on a project with more than one dbt source and together with `--combine-manifest`, because the deploy would remove the explores that come from the other source or manifest. Without a selection flag, `--prune` deploys like a full deploy.
-
+Charts built on a removed explore break, the same as after a full deploy, and show in the [validator](/workflow/validating-your-content). The CLI refuses `--prune` on a project with more than one dbt source and together with `--combine-manifest`, because the deploy would remove the explores that come from the other source or manifest. A project with more than one dbt source also rejects a partial deploy: each deploy has to [include every model in its dbt project](/integrations/dbt/projects#how-refreshes-work). Without a selection flag, `--prune` deploys like a full deploy.
 
 ### `lightdash refresh`
 
@@ -807,10 +798,11 @@ The two CLI commands above (`lightdash deploy` and `lightdash refresh`) are ofte
 | **What it does** | Compiles local dbt or native Lightdash YAML models and uploads them to Lightdash. dbt projects run `dbt compile` or `dbt list`; native projects compile directly from YAML. | Tells the Lightdash server to pull the connected Git branch and compile it using the saved semantic layer format and warehouse connection. |
 | **Where compilation happens** | Locally (laptop or CI runner) | Lightdash servers |
 | **Requires a remote git connection?** | No | Yes |
-| **Flags** | Many (`--project`, `--select`, `--full-refresh`, `--create`, `--use-batched-deploy`, etc.) | Essentially none (just `--verbose`) |
+| **Flags** | Many (`--project`, `--select`, `--full-refresh`, `--create`, `--prune`, etc.) | Essentially none (just `--verbose`) |
 | **Use when** | You've changed models locally and want to publish those files to a Lightdash project. | Lightdash already points at a Git repo and you want it to pull the latest committed changes. |
 
 **Rule of thumb:**
+
 - Local model changes you want to push → `deploy`
 - Lightdash already points at a git repo and you just want it to pull the latest → `refresh`
 
@@ -841,6 +833,7 @@ All standard [dbt options](#dbt-options) work with `lightdash validate`. [Node s
   - Skip chart and dashboard validation errors from these spaces (and their sub-spaces, applied recursively). Everything else is reported. Mutually exclusive with `--include-spaces`.
 
 **Notes on space filtering:**
+
 - Unknown slugs fail fast **before** the compile step with an actionable error listing the available slugs, so a typo in CI fails in about a second instead of after a full validation run.
 - Spaces that aren't visible to the credentials running the CLI (for example, private spaces the token can't see) can't be matched.
 - Table-level errors are project-level and aren't scoped to a space, so they're never affected by these flags. Use `--only tables` (or omit `tables` from `--only`) to control whether table errors are reported.
@@ -866,7 +859,6 @@ Validate a single space and everything nested under it:
 lightdash validate --include-spaces orders
 ```
 
-
 ### `lightdash generate`
 
 Generates a new `schema.yml` file or updates existing `schema.yml` for selected model(s). Use this command to auto-generate Lightdash-ready YAML schema files from your database columns so your dbt models appear as tables in Lightdash.
@@ -874,7 +866,6 @@ Generates a new `schema.yml` file or updates existing `schema.yml` for selected 
 Supports the shared [schema generation options](#schema-generation-options).
 
 All standard [dbt options](#dbt-options) work with `lightdash generate`.
-
 
 **Options:**
 
@@ -900,7 +891,6 @@ This command does not support using dbt options.
 
 The file holds one exposure for the project, one for each saved chart, and one for each dashboard. Each exposure links back to Lightdash and lists in `depends_on` every dbt model in the chart's Explore, including joined models. Commit the file to your dbt project so tools that read dbt exposures, such as dbt docs or a data catalog's dbt ingestion, show lineage from your models to Lightdash content. The file is a snapshot, so run the command again, for example in CI, when your charts and dashboards change.
 
-
 **Options:**
 
 - `--project-dir [path]`
@@ -910,7 +900,6 @@ The file holds one exposure for the project, one for each saved chart, and one f
   - (default: `models/lightdash_exposures.yml` in the project directory)
   - The path where the output exposures YAML file will be written
 
-
 **Example:**
 
 Create or update YAML file called `lightdash-exposures.yml` in the current directory with all exposures in Lightdash:
@@ -918,7 +907,6 @@ Create or update YAML file called `lightdash-exposures.yml` in the current direc
 ```bash
 lightdash generate-exposures --output ./lightdash-exposures.yml
 ```
-
 
 ### `lightdash dbt`
 
@@ -930,12 +918,10 @@ Runs dbt and then generates or updates `schema.yml` file(s) for models that have
 
 Any dbt option that works with `dbt run` will also work with `lightdash dbt run`. That includes all the [Lightdash dbt options](#dbt-options), and more ([see dbt run docs](https://docs.getdbt.com/reference/commands/run)).
 
-
 **Options:**
 
 - `--assume-no` or `-no`
   - assume no to prompts (default: false)
-
 
 **Example:**
 
@@ -944,7 +930,6 @@ Run a single model and create or update its `schema.yml` file:
 ```bash
 lightdash dbt run --select mymodel
 ```
-
 
 ### `lightdash download`
 
@@ -955,7 +940,6 @@ Supports the shared [content transfer options](#content-transfer-options).
 E.g. if you're running this command inside your dbt directory (eg: `/home/javi/dbt`) then it will create a folder (`/home/javi/dbt/lightdash`).
 
 You can make changes to the code and upload these changes back to your Lightdash project. Content that's been downloaded as code can still be managed in the Lightdash UI. If the project has [`content_as_code.sync`](/workflow/content-as-code#review-ui-edits-to-git-backed-content) turned on, UI edits to uploaded content are saved as drafts instead.
-
 
 **Options:**
 
@@ -1103,7 +1087,6 @@ Download every [organization-scoped resource](/workflow/content-as-code#organiza
 ```bash
 lightdash download --organization
 ```
-
 
 ### `lightdash upload`
 
@@ -1278,7 +1261,6 @@ Upload organization resources and also send invitation emails to any staged user
 lightdash upload --organization --send-invites
 ```
 
-
 ### `lightdash slug-update`
 
 Renames a chart, dashboard, or data app slug in Lightdash and updates the corresponding files in your local content-as-code directory.
@@ -1399,7 +1381,6 @@ Scaffold an app with a custom slug and description.
 lightdash apps create "Revenue explorer" --slug revenue-v2 --description "New pricing model exploration"
 ```
 
-
 #### `lightdash apps preview`
 
 Preview a downloaded (or locally created) [data app](/workflow/local-data-app-development) on your machine against a real Lightdash instance, authenticated as you. Starts the Vite dev server with a loopback proxy that forwards the app's API calls to Lightdash — your API key never reaches the app or the browser. If the app's dependencies aren't installed, preview offers to run `npm install` for you; `-y` skips the prompts.
@@ -1447,7 +1428,6 @@ Print the compiled SQL for each query the app runs, and keep a copy of the outpu
 ```bash
 lightdash apps preview --show-sql 2>&1 | tee preview.log
 ```
-
 
 #### `lightdash apps validate`
 
@@ -1506,11 +1486,9 @@ Emit a machine-readable report for CI.
 lightdash apps validate --format json
 ```
 
-
 ### `lightdash rename`
 
-Rename model or field names across all content in your Lightdash project. This command will do a full find and replace on a field or table so all references in chart fields, dashboard filters, table calculations, custom metrics, etc. can be changed at once. 
-
+Rename model or field names across all content in your Lightdash project. This command will do a full find and replace on a field or table so all references in chart fields, dashboard filters, table calculations, custom metrics, etc. can be changed at once.
 
 **Arguments:**
 
@@ -1521,7 +1499,6 @@ Rename model or field names across all content in your Lightdash project. This c
   - The current name of the table or field you want to change (this is the slug from your YAML definition, i.e. `num_users`)
 - `--to`
   - The new name you want to use (must match the new slug in your YAML for this field or table, i.e. `count_distinct_user_id`)
-
 
 **Options:**
 
@@ -1537,10 +1514,9 @@ Rename model or field names across all content in your Lightdash project. This c
 - `--assume-yes`, `-y`
   - Assume yes to all prompts.
 
-
 **Examples:**
 
-Rename the field `num_users` to `count_distinct_user_id`. 
+Rename the field `num_users` to `count_distinct_user_id`.
 
 ```bash
 lightdash rename --type field --from num_users --to count_distinct_user_id
@@ -1580,6 +1556,7 @@ lightdash diagnostics
   - dbt no-defer option (used with --dbt flag)
 
 **Information displayed:**
+
 - CLI version
 - Node.js version and optimization status
 - Authentication status (API key, server URL, organization, project)
@@ -1862,7 +1839,7 @@ The Lightdash CLI supports various environment variables that can be used to con
 
 `PARTIAL_COMPILATION_ENABLED` is no longer supported. Remove it from CLI and self-hosted deployment configuration. It no longer controls server or CLI behavior. Project create, update, and refresh paths use partial compilation, and CLI compilation uses it by default. Use [`--no-partial-compilation`](#partial-compilation) on a supported CLI command to report failures normally handled by partial compilation as errors for that run.
 
-### Core Lightdash Configuration
+### Core Lightdash configuration
 
 - **`LIGHTDASH_API_KEY`**
   - API access token for authentication
@@ -1887,24 +1864,28 @@ The Lightdash CLI supports various environment variables that can be used to con
   - Set to `true` to stop the CLI sending installation and command telemetry. `RUDDERSTACK_ANALYTICS_DISABLED=true` has the same effect
   - Set it in the environment where you install the CLI with npm, as well as where you run it
 
-### CI/CD Environment
+### CI/CD environment
 
 - **`CI`**
   - Set to `CI=true` to disable interactive prompts and run commands non-interactively in CI/CD environments
+
   - When enabled, the CLI will:
     - Silence all interactive prompts (including confirmation dialogs)
     - Assume default values or fail if required input is missing
     - Skip certain version checks
     - Adjust behavior for non-interactive execution
+
   - Automatically detected by most CI/CD platforms (GitHub Actions, GitLab CI, CircleCI, etc.)
+
   - **Usage:** Prefix any Lightdash command with `CI=true` to silence prompts:
+
     ```bash
     CI=true lightdash deploy
     CI=true lightdash preview
     CI=true lightdash generate -s mymodel
     ```
 
-### dbt Configuration
+### dbt configuration
 
 These environment variables are passed through to dbt and can be used to configure dbt behavior:
 

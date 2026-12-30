@@ -5,8 +5,6 @@ description: "Sync your dbt project to Lightdash by deploying with the CLI or re
 doc-type: reference
 ---
 
-
-
 <Info>
   Lightdash supports dbt v1.4.0 and above. If you are using an older version of dbt, you will need to upgrade to sync your project to Lightdash.
 </Info>
@@ -131,9 +129,11 @@ For ready-to-use workflow templates, see the [`lightdash/cli-actions`](https://g
 
 The project is connected to a remote git source (GitHub, GitLab, Azure DevOps, or Bitbucket) or to dbt Cloud in Project Settings. Every method triggers the same server-side refresh: Lightdash pulls the connected branch, compiles it using the UI Connection Settings, and updates the project. A [dbt Cloud connection](/integrations/connect-project#dbt-cloud) doesn't compile: the refresh reads what dbt Cloud recorded in the environment's last run. The methods differ only in how you trigger that refresh.
 
+For a git source, Lightdash clones only the latest commit of the connected branch, but it clones the whole repository at that commit, including directories outside the dbt project directory. A checkout that's too large fails the refresh, so a monorepo can fail to sync even when its dbt project is small. For the ways around it, see [Deploying large dbt projects](/workflow/deploying-large-dbt-projects#deploy-from-ci-when-the-repository-is-too-large-to-clone).
+
 The server-side compile doesn't use dbt, a `profiles.yml` or warehouse credentials on your own machine, so a local `dbt debug` or warehouse permission error doesn't stop Lightdash from refreshing the project.
 
-You can also run [`lightdash deploy`](#cli-deploy-methods) against a git-connected project. It compiles locally or in CI instead of pulling the connected branch, and its result stays in place until the next refresh. Don't use it on projects with [multiple dbt sources](#connecting-multiple-dbt-sources).
+You can also run [`lightdash deploy`](#cli-deploy-methods) against a git-connected project. It compiles locally or in CI instead of pulling the connected branch, and its result stays in place until the next refresh. On a project with [multiple dbt sources](#connecting-multiple-dbt-sources), it [updates one source](#how-refreshes-work).
 
 Push and merge your changes to the branch your Lightdash project is connected to before you trigger a refresh.
 
@@ -207,7 +207,6 @@ Push and merge your changes to the branch your Lightdash project is connected to
   </Accordion>
 </AccordionGroup>
 
-
 ## Detailed comparison
 
 <Accordion title="Compare every sync method">
@@ -234,7 +233,7 @@ Push and merge your changes to the branch your Lightdash project is connected to
 
 `lightdash deploy` does not use the UI **Target name** setting. It uses the local `profiles.yml` default, or whatever `--target` overrides it with. Only the Git connection methods respect the UI Target name.
 
-`lightdash deploy` runs the `dbt` installed where you run the CLI, so dbt plugins installed there, such as dbt-loom, take part in the compile. Git connection methods compile with Lightdash's own dbt installation, which has dbt-core and the warehouse adapters only, so third-party dbt plugins don't run on a server-side refresh.
+`lightdash deploy` runs the `dbt` installed where you run the CLI, so dbt plugins installed there, such as dbt-loom, take part in the compile. The CLI leaves out models that a plugin injects from another dbt project, because they have no file in the project it compiles; to deploy them as Explores, pass that project's manifest with [`--combine-manifest`](/workflow/cli/reference#lightdash-deploy). Git connection methods compile with Lightdash's own dbt installation, which has dbt-core and the warehouse adapters only, so third-party dbt plugins don't run on a server-side refresh.
 
 Saving connection settings on a Git-connected project with **Test & deploy project** also queues a server-side compile. Lightdash saves the settings before it compiles. If you compile locally and deploy with `lightdash deploy`, set the dbt connection **Type** to **CLI**: saving then only tests the warehouse connection.
 
@@ -248,9 +247,7 @@ Refresh is async. `lightdash refresh` and the refresh API both return a `jobUuid
 
 `lightdash refresh` and the refresh API are underused. Most CI examples lead with `lightdash deploy`, which is the heaviest option in CI because it duplicates dbt and warehouse credentials into the runner. The refresh-based methods are simpler and often a better fit when the project is git-connected.
 
-<Warning>
-  **Projects with [multiple dbt sources](#connecting-multiple-dbt-sources) must not use `lightdash deploy`.** CLI deploy methods replace the project's Explores with only the local repo's models. Use a Git connection method instead.
-</Warning>
+On a project with [multiple dbt sources](#connecting-multiple-dbt-sources), a refresh syncs every source and `lightdash deploy` [updates one](#how-refreshes-work), so use a Git connection method to keep them in step.
 
 ## Connecting multiple dbt sources
 
@@ -340,9 +337,7 @@ If that source compiled successfully on an earlier refresh, its Explores from th
 
 To find out why a source failed, read the warning on the compiling step in the job's details during a refresh, or under `connectionWarnings` in the entry's log in [compilation history](/workspace-admin/project-compilation-history) afterwards. If the refresh failed outright, use **Download captured logs** on the job for the full saved errors and captured dbt log lines.
 
-<Warning>
-  **Do not use `lightdash deploy` against a multi-source project.** The CLI compiles the local repo and writes those Explores directly, without merging in the other sources — a CLI deploy will replace the project's Explores with only the local repo's models until the next server-side refresh. Teams using multiple dbt sources should sync via a [Git connection method](#git-connection-methods) and must not run `lightdash deploy` in CI against a multi-source project.
-</Warning>
+`lightdash deploy` updates one source of a multi-source project. Lightdash matches the dbt project you deploy to a source, and the other sources keep their Explores. If it can't tell which source the deploy belongs to, it rejects the deploy and changes nothing. The deploy has to include every model in that dbt project: one narrowed with [`--select`, `--exclude` or `--selector`](/workflow/cli/reference#dbt-node-selection) is rejected, and `--prune` can't be used. The next refresh recompiles every source from its connected branch and replaces what you deployed, so sync these projects with a [Git connection method](#git-connection-methods).
 
 ### Preview projects
 
@@ -361,7 +356,7 @@ The most common causes are:
 - The parent project has not completed a server-side refresh since additional sources were added, so it has no merged manifest yet. Run **Test & deploy** on the parent first.
 - Your local repo isn't recognised as one of the parent's sources, in which case the CLI says `the local dbt project is not a source of this Lightdash project`.
 - You passed `--no-combine`, which skips the fetch.
-- The project has only one dbt source. Lightdash only persists a merged manifest for a project with multiple dbt sources, so a single-dbt-project preview never has one to fetch — the CLI logs `No server manifest found; continuing with the preview manifest` instead. See [`--defer`](/workflow/cli/reference) in the CLI reference for what that preview contains and how to combine a prod manifest in yourself with `--combine-manifest`.
+- The project has only one dbt source. Lightdash only persists a merged manifest for a project with multiple dbt sources, so a single-dbt-project preview never has one to fetch — the CLI logs `No server manifest found; continuing with the preview manifest` instead. See [`--defer`](/workflow/cli/reference#defer) in the CLI reference for what that preview contains.
 
 Passing `--combine-manifest <path-or-url>` explicitly overrides the automatic fetch, and is still the right option when you want a specific manifest rather than the parent's. It takes a single file, so in a project with more than two sources that file must already contain the full merged set.
 
@@ -402,9 +397,10 @@ This setting is found under Advanced configuration options
 
 You can filter out models in your dbt project that you don't want to see in Lightdash. This is useful if you have a large dbt project and you want to speed up the sync process. Unlike [Tables configuration](/semantic-layer/tables#choosing-which-tables-appear-in-lightdash), this selector is applied to the dbt models, so it will skip the entire compilation process for the models that you don't want to see in Lightdash. For a side-by-side comparison of the two settings, see [Tables configuration vs. dbt selector](/semantic-layer/tables#tables-configuration-vs-dbt-selector).
 
-To do this, you can add a **dbt selector** to your project settings. This is a JSON object that contains the models you want to include in Lightdash.
+To do this, you can add a **dbt selector** to your project settings. It uses dbt's node selection syntax, the same as `dbt ls --select`, and it can't name a YAML selector from `selectors.yml`.
 
 For example, if you only want to include the `my_model` and all models with the `lightdash` tag in Lightdash, you can add the following to your dbt project settings:
+
 ```console
 my_model tag:lightdash
 ```
@@ -425,7 +421,7 @@ In a project with [multiple dbt sources](#connecting-multiple-dbt-sources), each
 
 The selector doesn't filter seeds: Lightdash always includes every seed in the project. To see which models a selector matches, run `dbt ls --select "<your selector>"` locally; it doesn't list seeds. Tags set with `+tags` on a folder in `dbt_project.yml` apply to every model in that folder, so they count towards the selector too.
 
-When you add or rename a model, it has no Explore until it matches the selector. Charts and dashboards that use it show `Explore "<name>" does not exist.`, and refreshing again doesn't help. Give the model the tag or other property the selector matches, merge the change, then refresh.
+When you add or rename a model, it has no Explore until it matches the selector. Charts and dashboards that use it show `Explore "<name>" does not exist.`, and refreshing again doesn't help. Give the model the tag or other property the selector matches, merge the change, then refresh. A join to a model outside the selector is skipped with a warning, so give the models your Explores join to the same tag.
 
 Lightdash reads warehouse metadata only for the tables of the models and seeds it compiles. On BigQuery and Athena, if the warehouse credentials can't read one of those tables, the model still compiles without column types from the warehouse, and querying it fails until the credentials can read it.
 
@@ -446,8 +442,8 @@ Most teams have multiple targets for different environments:
 - `prod` - for production deployments
 - `staging` - for testing before production
 
-Each target can have different connection settings which are stored in your profiles.yml file. 
-The example `profiles.yml` file below shows different connection settings for the dev and prod targets. Note that on line 3 `target: dev` indicates that the dev target is the default target for this project.  
+Each target can have different connection settings which are stored in your profiles.yml file.
+The example `profiles.yml` file below shows different connection settings for the dev and prod targets. On line 3, `target: dev` makes the dev target the default for this project.  
 
 ``` yaml
 # example profiles.yml file
@@ -497,15 +493,16 @@ You might want dbt to behave differently depending on the target/environment you
 
 Let's look at a common example: customizing schema names based on your target.
 
-#### Example: Schema naming based on target
+#### Example: schema naming based on target
 
-By default, dbt appends your custom schema names to your target schema. For example, if your target schema is `analytics` and you configure a model with `schema='staging'`, dbt creates it in `analytics_staging`. 
+By default, dbt appends your custom schema names to your target schema. For example, if your target schema is `analytics` and you configure a model with `schema='staging'`, dbt creates it in `analytics_staging`.
 
 This default behavior is useful in development because it prevents developers from overwriting each other's work - each developer can have their own target schema like `dbt_jane` or `dbt_john`, resulting in separated schemas like `dbt_jane_staging` and `dbt_john_staging`.
 
 However, in production, you typically want cleaner schema names. Instead of `analytics_staging`, you just want `staging`. This is where customizing the `generate_schema_name` macro based on the target becomes helpful.
 
 **Default behavior:**
+
 ```sql 
 {% macro generate_schema_name(custom_schema_name, node) -%}
     {%- set default_schema = target.schema -%}
@@ -518,6 +515,7 @@ However, in production, you typically want cleaner schema names. Instead of `ana
 ```
 
 **Modified behavior for production:**
+
 ```sql
 {% macro generate_schema_name(custom_schema_name, node) -%}
     {%- set default_schema = target.schema -%}
@@ -541,6 +539,7 @@ If your Lightdash connection settings specify:
 - **Dataset/Schema:** `analytics`
 
 And you have a model configured with:
+
 ```sql
 {{ config(schema='staging') }}
 ```
@@ -551,9 +550,10 @@ This gives you clean, professional schema names in production (`staging`, `marts
 
 The `generate_schema_name` macro is a default dbt macro and its behavior can be overridden by adding a macro to dbt with the same name. If this macro is not showing up in your dbt project, it means that your project is using the default macro. It is a good idea to check your project for custom macros which can alter your project's configurations.
 
-**Example: Warehouse configuration**
+#### Example: warehouse configuration
 
 Similarly, if you have a macro that dynamically configures settings:
+
 ```sql
 {% macro get_warehouse() %}
   {% if target.name == 'prod' %}
@@ -565,6 +565,7 @@ Similarly, if you have a macro that dynamically configures settings:
 ```
 
 And use it in your models:
+
 ```sql
 {{ config(snowflake_warehouse=get_warehouse()) }}
 ```
@@ -590,6 +591,7 @@ If your dbt project uses [environment variables in your dbt `profiles.yml` file]
 You'll normally find these values in a file called `.env` in your dbt project directory.
 
 For example, you might have something like:
+
 ```yaml
 profile:
   target: prod
@@ -602,6 +604,7 @@ profile:
 ```
 
 Then a `.env` file like:
+
 ```yaml
 export DBT_USER="myspecialuser"
 ```
@@ -629,6 +632,7 @@ If you have an existing project that already uses one of these keys, project com
 When Lightdash compiles your dbt project, any environment variables you configure will be available to your dbt macros through the `env_var()` function.
 
 For example, if you have a macro that checks an environment variable:
+
 ```sql
 {% macro get_schema() %}
   {% if env_var('DBT_ENV') == 'production' %}
