@@ -1,0 +1,108 @@
+---
+title: "Sharing with external audiences"
+sidebarTitle: "Sharing with external audiences"
+description: "Choose how customers and partners see your Lightdash content, and how their data stays separate"
+doc-type: guide
+---
+
+Embed Lightdash in your own application when the audience is your customers. They view dashboards and ask questions without a Lightdash account, and your application decides what each of them sees. Invite people as Lightdash users only when a small, known group needs to build or schedule content themselves. A project or an organization for each audience is rarely worth the upkeep.
+
+## Choose a setup
+
+Use the first row that describes your audience.
+
+| Your situation | Setup | What you give up |
+| --- | --- | --- |
+| Your customers sign in to your product, and need to view, filter, or ask questions about data you've prepared | [Embedding](#embedding) | Account features: viewers can't save favorites or schedule their own deliveries |
+| A small, known group needs Lightdash itself, such as partners who build charts or a client's analysts who schedule reports | [Invite them as users](#inviting-them-as-users) | Privacy between audiences: every member can look up the others, and one wrong group exposes data |
+| Audiences need different tables or warehouse permissions, or write their own SQL | [A project per audience](#a-project-per-audience) | Shared content: dashboards and model changes are repeated in every project |
+| An audience has to manage its own users and settings, or can't appear in a user list with your other audiences | [A separate organization](#a-separate-organization) | Everything shared: you maintain each organization on its own, and on one instance a person needs a different email address for each |
+
+## Needs that don't call for a heavier setup
+
+These needs look like reasons to give every customer an account, a project, or an organization. A setting in a lighter setup covers each one.
+
+| What you need | Use this instead |
+| --- | --- |
+| Each customer sees only their own rows | A [user attribute](/workspace-admin/user-attributes#row-filtering-with-sql_filter) that filters rows. It applies to embed viewers and to invited users, so you don't need a project per customer |
+| Someone with no login gets a report by email | A [scheduled delivery](/explore/create-scheduled-deliveries#setup) to their email address. An email recipient doesn't need an account |
+| Someone with no login opens one chart or dashboard | An [embed URL sent as a link](/embed/iframe#open-an-embed-url-as-a-link) |
+| External users stay out of your internal projects | The **member** organization role with a role in [one project](/workspace-admin/manage-projects#what-each-project-keeps-separate), not a separate organization |
+
+## Embedding
+
+Your application shows dashboards, charts, AI agents, data apps, or the metrics catalog to viewers who have no Lightdash account. Your backend signs a token for each viewer, and the token decides what they see.
+
+Choose it when the audience is your product's users, when there are too many to manage as accounts, or when analytics should look like part of your product.
+
+To set it up, follow [Set up embedding](/embed/set-up-embedding), which lists the plan and deployment requirements. [Embedding methods](/embed/reference#embedding-methods) shows which content embeds in an iframe and which needs the React SDK.
+
+What to expect:
+
+- **Viewers aren't Lightdash users.** They can't use [features tied to an account](/embed/reference#overview), such as favorites or scheduled deliveries.
+- **A scheduled delivery can still email them reports.** Every recipient [gets the same data](/explore/create-scheduled-deliveries#filters), so create one delivery per audience. Turn off [**Include link to Lightdash**](/explore/create-scheduled-deliveries#message), because that link needs a login.
+- **The token separates rows.** Your backend adds each viewer's [user attributes](/embed/reference#user-attributes) to it, and the `sql_filter` and `required_attributes` rules in your semantic layer apply as they do for signed-in users.
+- **A dashboard or chart token opens the content it names.** That content has to be on the project's [allowed list](/embed/reference#allowed-content), unless the project allows all dashboards or charts. A token with [write actions](/embed/reference#write-actions) also reaches charts in its write and source spaces.
+- **The token sets what viewers can do.** Its flags, or [the role of the account it acts as](/embed/reference#permission-modes), decide whether they can filter, export, or explore.
+- **An embedded AI agent answers within the token's spaces and user attributes.** Give each viewer a unique `user.externalId` so their [threads stay private](/embed/embed-ai-agents#thread-access).
+- **An embed URL works for anyone who has it until its token expires.** Keep [token expiry](/embed/reference#token-expiration) short.
+- **Dashboard and chart embeds don't work in a project that [requires personal warehouse credentials](/workspace-admin/warehouse-credentials#required-personal-credentials).**
+
+## Inviting them as users
+
+Each external person gets an account in your organization and signs in to Lightdash. Their role, the spaces shared with them, and their user attributes limit what they see.
+
+Choose it when a small, known group needs more than a prepared view, or when you have no application to embed into.
+
+To set it up:
+
+- [Invite each person](/workspace-admin/invite-new-users#inviting-new-users-individually) with the **member** organization role, then give them a role in one project. The invite form starts on **editor**, an organization role that applies in [every project](/workspace-admin/roles#organization-vs-project-roles), so change it before you send the invite.
+- Add each audience to a [group](/workspace-admin/manage-groups), and keep their content in a [**Restricted access** space](/explore/spaces#restricted-access-spaces) shared with that group.
+- Filter rows with a [user attribute](/workspace-admin/user-attributes#row-filtering-with-sql_filter) set on the group. To show each person only their own rows, filter on their [verified email address](/workspace-admin/user-attributes#where-you-can-reference-user-attributes) with `${lightdash.user.email}`.
+
+What to expect:
+
+- **Their [project role](/workspace-admin/roles#project-roles-and-permissions) sets what they can do.** **Viewer** opens the charts and dashboards shared with them. **Interactive Viewer** adds exploring, saving content in spaces they can edit, Google Sheets syncs, AI agents, and scheduled deliveries, which can go to any email address.
+- **Keep external users below Developer.** User attributes don't apply to [raw SQL](/agents/agent-access-to-restricted-data#keep-raw-sql-away-from-restricted-roles), and Developers can open the SQL runner. Admins can open every space, restricted ones included.
+- **A top-level space with [Inherited access](/explore/spaces#managing-access-to-a-space) is open to everyone in the project.** Keep internal content in **Restricted access** spaces, or in a project external users have no role in.
+- **Only your groups, spaces, and attributes separate audiences.** A person added to the wrong group sees another client's data. A dashboard saved to the wrong space is visible to the wrong audience, and shows them another client's rows unless the model filters on a user attribute.
+- **Every member can look up the others.** Every organization role can [view member profiles](/workspace-admin/roles#organization-roles-and-permissions): names, email addresses, and group names. Keep a confidential client name out of group names.
+- **An email address belongs to one organization at a time.** You can't [invite someone](/workspace-admin/invite-new-users#inviting-new-users-individually) whose address has an account in another organization on the same instance until they leave it or use a different address.
+- **They see the Lightdash app.** With an Enterprise license, your [logo and name](/workspace-admin/appearance#brand-appearance) replace Lightdash's in the navigation bar and browser tab.
+- **Invites and sign-in emails keep the instance's default sender.** On Lightdash Cloud, a [custom email domain](/workspace-admin/set-up-custom-email-domain) changes the sender of scheduled deliveries and alerts only.
+
+## A project per audience
+
+Each audience signs in to its own project, with a warehouse connection limited to the data that audience can see. The connection is the boundary between audiences, not a filter.
+
+Choose it only when user attributes can't keep audiences apart: they need different tables or datasets, or they write their own SQL.
+
+To set it up, [create a project](/workspace-admin/manage-projects#create-a-new-project) for each audience, then invite people as in [Inviting them as users](#inviting-them-as-users). [A project per audience](/workspace-admin/warehouse-credentials#a-project-per-audience) covers the trade-offs.
+
+What to expect:
+
+- **People are still users of your organization.** Users, groups, and user attributes [belong to the organization](/workspace-admin/manage-projects#what-each-project-keeps-separate), so members of one project can still look up the members of another.
+
+## A separate organization
+
+Each audience gets its own organization, with its own users, groups, user attributes, settings, and projects. Nothing is shared with your organization or with another audience's.
+
+Choose it only when an audience has to run its own Lightdash: invite its own people, assign roles, and manage settings.
+
+To get one, someone creates it when they sign up. An account that already belongs to an organization can't create another.
+
+- **On a self-hosted instance,** set [`ALLOW_MULTIPLE_ORGS`](/self-host/customize-deployment/environment-variables) to `true`. With it on, and sign-up left open (the self-hosted default), anyone who registers without an invite can create an organization of their own. They need an email address that has no account on the instance.
+- **If the sign-up page says "New workspaces are by request",** signing up can't create one.
+
+What to expect:
+
+- **You set up and maintain every organization separately.** To reuse dashboards, [copy them between projects as code](/workflow/migrate-dashboards-between-projects).
+- **Your own team needs an account in each one.** A teammate who works in three client organizations on the same instance needs three accounts, each with a different email address.
+
+## Change setups later
+
+Each move down the table costs more to make and to undo.
+
+- **Between embedding and invited users, nothing moves.** Both read the same project, and the same `sql_filter` rules filter rows for both, so you can run them side by side.
+- **To a project per audience, content doesn't follow.** Copy charts and dashboards into each project [as code](/workflow/migrate-dashboards-between-projects), and deploy your models to each one.
+- **To a separate organization, people and content start again.** On the same instance, each person has to [leave your organization](/workspace-admin/manage-your-organization#leaving-an-organization), or use a different email address, before the new one can invite them. Groups and user attributes don't carry over, and you copy content as code.
